@@ -11,7 +11,9 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="relative min-h-screen flex flex-col">
       <Background />
       <Navbar />
-      <main className="flex-1">{children}</main>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-12 py-8">
+        {children}
+      </main>
     </div>
   );
 }

@@ -30,7 +30,7 @@
     --color-parentheses: rgb(243, 216, 63);
     --color-syntax: rgb(113, 155, 209);
 
-    --color-border: rgba(28, 28, 28);
+    --color-border: rgba(255, 255, 255, 0.1);
     --color-border-hover: rgba(255, 255, 255, 0.25);
     --color-border-active: rgba(255, 255, 255, 0.8);
     --color-popup: rgb(0, 0, 0, 0.4);
@@ -42,7 +42,7 @@
     --color-input-hover: rgba(38, 38, 38);
     --color-input-active: rgba(38, 38, 38);
 
-    --color-card: rgba(12, 12, 12);
+    --color-card: rgba(0, 0, 0, 0.25);
     --color-card-hover: rgba(255, 255, 255, 0.08);
 
 

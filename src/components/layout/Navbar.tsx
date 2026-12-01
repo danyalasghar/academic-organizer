@@ -21,7 +21,7 @@ async function NavbarAuth() {
     user.email;
 
   return (
-    <header className="flex w-full items-center justify-end gap-4 px-6 py-4 lg:px-10">
+    <header className="mx-auto flex w-full max-w-6xl items-center justify-end gap-4 px-12 py-4">
       {displayName && (
         <p className="text-sm text-secondary">Signed in as {displayName}</p>
       )}

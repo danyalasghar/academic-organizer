@@ -104,7 +104,7 @@ export function PopupSeparator({ className, ...props }: React.ComponentProps<"di
         <div
             role="separator"
             data-slot="popup-separator"
-            className={cn("pointer-events-none -mx-1.75 my-1 h-px bg-border", className)}
+            className={cn("pointer-events-none -mx-1  h-px bg-border", className)}
             {...props}
         />
     )

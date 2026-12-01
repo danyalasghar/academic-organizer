@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Course {
@@ -8,15 +9,31 @@ export interface Course {
   created_at: string | null;
 }
 
-export async function getCourses() {
+export interface CreateCourseInput {
+  code: string;
+  name?: string | null;
+}
+
+export async function getCourses(): Promise<Course[]> {
+  await connection();
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data } = await supabase
     .from("courses")
     .select("id, user_id, code, name, created_at")
     .order("created_at", { ascending: false });
 
-  return {
-    courses: (data ?? []) as Course[],
-    error,
-  };
+  return (data ?? []) as Course[];
+}
+
+export async function createCourse({ code, name }: CreateCourseInput) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  await supabase.from("courses").insert({
+    user_id: user.id,
+    code,
+    name: name || null,
+  });
 }

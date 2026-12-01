@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AssessmentCourse {
@@ -22,24 +23,18 @@ interface AssessmentRow extends Omit<Assessment, "course"> {
   courses: AssessmentCourse | AssessmentCourse[] | null;
 }
 
-export async function getAssessments() {
+export async function getAssessments(): Promise<Assessment[]> {
+  await connection();
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data } = await supabase
     .from("assessments")
     .select(
       "id, course_id, user_id, title, due_date, weight_percentage, category, is_completed, created_at, courses(code, name)"
     )
     .order("due_date", { ascending: true, nullsFirst: false });
 
-  const assessments: Assessment[] = ((data ?? []) as AssessmentRow[]).map(
-    ({ courses, ...rest }) => ({
-      ...rest,
-      course: Array.isArray(courses) ? (courses[0] ?? null) : courses,
-    })
-  );
-
-  return {
-    assessments,
-    error,
-  };
+  return ((data ?? []) as AssessmentRow[]).map(({ courses, ...rest }) => ({
+    ...rest,
+    course: Array.isArray(courses) ? (courses[0] ?? null) : courses,
+  }));
 }

@@ -1,9 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { Mail, User } from "lucide-react";
 
+import {
+  resetPasswordAction,
+  signInAction,
+  signInWithGoogleAction,
+  signUpAction,
+} from "@/actions/auth";
 import GoogleIcon from "@/assets/icons/google.svg?react";
 import { Button } from "@/components/ui/button";
 import { ShineEffect } from "@/components/ui/effects/shine-effect";
@@ -14,16 +19,10 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { PasswordInput } from "@/components/ui/password-input";
+import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  resetPasswordForEmail,
-  signInWithEmail,
-  signInWithGoogle,
-  signUpWithEmail,
-} from "@/services/auth";
 
 export function AuthCard() {
-  const router = useRouter();
   const [mode, setMode] = React.useState<"signin" | "signup">("signin");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -47,19 +46,11 @@ export function AuthCard() {
     setNotice(null);
     setIsSubmitting(true);
 
-    try {
-      const { error: signInError } = await signInWithEmail({ email, password });
-      if (signInError) {
-        setError(signInError.message);
-        return;
-      }
-      router.push("/dashboard");
-      router.refresh();
-    } catch {
-      setError("Something went wrong while signing in. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+    const result = await signInAction({ email, password });
+    if (result?.error) {
+      setError(result.error);
     }
+    setIsSubmitting(false);
   };
 
   const handleSignUp = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -68,52 +59,27 @@ export function AuthCard() {
     setNotice(null);
     setIsSubmitting(true);
 
-    try {
-      const { data, error: signUpError } = await signUpWithEmail({
-        email,
-        password,
-        fullName,
-      });
-      if (signUpError) {
-        setError(signUpError.message);
-        return;
-      }
-
-      if (data.session) {
-        router.push("/dashboard");
-        router.refresh();
-      } else {
-        setNotice("Check your email for a confirmation link to finish signing up.");
-      }
-    } catch {
-      setError("Something went wrong while creating your account. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+    const result = await signUpAction({ email, password, fullName });
+    if (result?.error) {
+      setError(result.error);
+    } else if (result?.notice) {
+      setNotice(result.notice);
     }
+    setIsSubmitting(false);
   };
 
   const handleForgotPassword = async () => {
     setError(null);
     setNotice(null);
-
-    if (!email.trim()) {
-      setError("Enter your email address first to reset your password.");
-      return;
-    }
-
     setIsSubmitting(true);
-    try {
-      const { error: resetError } = await resetPasswordForEmail(email.trim());
-      if (resetError) {
-        setError(resetError.message);
-        return;
-      }
-      setNotice("Password reset link sent. Check your inbox.");
-    } catch {
-      setError("Unable to send a password reset link right now.");
-    } finally {
-      setIsSubmitting(false);
+
+    const result = await resetPasswordAction(email);
+    if (result?.error) {
+      setError(result.error);
+    } else if (result?.notice) {
+      setNotice(result.notice);
     }
+    setIsSubmitting(false);
   };
 
   const handleGoogleSignIn = async () => {
@@ -121,14 +87,9 @@ export function AuthCard() {
     setNotice(null);
     setIsGoogleLoading(true);
 
-    try {
-      const { error: oauthError } = await signInWithGoogle("/dashboard");
-      if (oauthError) {
-        setError(oauthError.message);
-        setIsGoogleLoading(false);
-      }
-    } catch {
-      setError("Unable to start Google sign-in right now.");
+    const result = await signInWithGoogleAction("/dashboard");
+    if (result?.error) {
+      setError(result.error);
       setIsGoogleLoading(false);
     }
   };
@@ -295,11 +256,7 @@ export function AuthCard() {
         </Tabs>
 
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <span className="h-px flex-1 bg-white/8" />
-            <span className="text-xs text-muted">or</span>
-            <span className="h-px flex-1 bg-white/8" />
-          </div>
+          <Separator variant="text">or</Separator>
 
           <Button
             type="button"
