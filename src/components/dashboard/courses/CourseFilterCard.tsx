@@ -1,5 +1,7 @@
 "use client";
 
+import type * as React from "react";
+
 import { ShineEffect } from "@/components/ui/effects/shine-effect";
 import { cn } from "@/lib/utils";
 
@@ -8,6 +10,7 @@ export interface CourseFilterCardProps {
   assessmentCount: number;
   active: boolean;
   onClick: () => void;
+  menu?: React.ReactNode;
 }
 
 export function CourseFilterCard({
@@ -15,15 +18,12 @@ export function CourseFilterCard({
   assessmentCount,
   active,
   onClick,
+  menu,
 }: CourseFilterCardProps) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
+    <div
       className={cn(
-        "group relative h-20 w-50 px-3.75 py-4 flex flex-col items-start justify-center gap-2.5 rounded-lg text-left cursor-pointer select-none outline-none backdrop-blur-xs transform-gpu transition-[box-shadow,background-color]",
-        "focus-visible:focus-ring",
+        "group relative h-20 w-50 shrink-0 rounded-lg backdrop-blur-xs transform-gpu transition-[box-shadow,background-color]",
         active
           ? "bg-card-active inset-ring-2 inset-ring-accent"
           : "bg-card inset-ring-2 inset-ring-border hover:inset-ring-white/15"
@@ -38,13 +38,26 @@ export function CourseFilterCard({
         className={active ? "opacity-25" : "opacity-0"}
       />
 
-      <span className="relative z-1 truncate leading-none text-lg font-medium text-foreground">
-        {title}
-      </span>
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={onClick}
+        className="relative z-1 flex size-full flex-col items-start justify-center gap-2.5 rounded-[inherit] px-3.75 py-4 text-left cursor-pointer select-none outline-none focus-visible:focus-ring"
+      >
+        <span
+          className={cn(
+            "w-full truncate leading-none! text-lg font-medium text-foreground",
+          )}
+        >
+          {title}
+        </span>
 
-      <span className="relative z-1 truncate leading-none text-base text-secondary">
-        {assessmentCount} {assessmentCount === 1 ? "assessment" : "assessments"}
-      </span>
-    </button>
+        <span className="w-full truncate leading-none text-base text-secondary">
+          {assessmentCount} {assessmentCount === 1 ? "assessment" : "assessments"}
+        </span>
+      </button>
+
+      {menu && <div className="absolute top-2.5 right-2 z-2">{menu}</div>}
+    </div>
   );
 }

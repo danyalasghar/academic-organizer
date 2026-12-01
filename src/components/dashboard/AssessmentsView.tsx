@@ -4,7 +4,11 @@ import * as React from "react";
 
 import { AssessmentsList } from "@/components/dashboard/assessments/AssessmentsList";
 import { AddCourseCard } from "@/components/dashboard/courses/AddCourseCard";
+import { AddCourseDialog } from "@/components/dashboard/courses/AddCourseDialog";
+import { CourseCardMenu } from "@/components/dashboard/courses/CourseCardMenu";
 import { CourseFilterCard } from "@/components/dashboard/courses/CourseFilterCard";
+import { DeleteCourseDialog } from "@/components/dashboard/courses/DeleteCourseDialog";
+import { EditCourseDialog } from "@/components/dashboard/courses/EditCourseDialog";
 import { Separator } from "@/components/ui/separator";
 import type { Assessment } from "@/services/assessments";
 import type { Course } from "@/services/courses";
@@ -14,27 +18,54 @@ export interface AssessmentsViewProps {
   assessments: Assessment[];
 }
 
-export function AssessmentsView({ courses, assessments }: AssessmentsViewProps) {
-  const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
+type ActiveDialog =
+  | { type: "add" }
+  | { type: "edit"; courseId: string }
+  | { type: "delete"; courseId: string }
+  | null;
 
-  const countsByCourse = new Map<string, number>();
+export function AssessmentsView({
+  courses,
+  assessments,
+}: AssessmentsViewProps) {
+  const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(
+    null
+  );
+  const [activeDialog, setActiveDialog] = React.useState<ActiveDialog>(null);
 
-  for (const assessment of assessments) {
-    countsByCourse.set(
-      assessment.course_id,
-      (countsByCourse.get(assessment.course_id) ?? 0) + 1
-    );
-  }
+  const courseById = React.useMemo(
+    () => new Map(courses.map((course) => [course.id, course])),
+    [courses]
+  );
 
-  const selectedCourse = selectedCourseId
-    ? courses.find((course) => course.id === selectedCourseId) ?? null
-    : null;
+  const countsByCourse = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const assessment of assessments) {
+      counts.set(
+        assessment.course_id,
+        (counts.get(assessment.course_id) ?? 0) + 1
+      );
+    }
+    return counts;
+  }, [assessments]);
+
+  const selectedCourse = (selectedCourseId && courseById.get(selectedCourseId)) || null;
 
   const filteredAssessments = selectedCourseId
     ? assessments.filter(
       (assessment) => assessment.course_id === selectedCourseId
     )
     : assessments;
+
+  const editingCourse = (activeDialog?.type === "edit" && courseById.get(activeDialog.courseId)) || null;
+
+  const deletingCourse = (activeDialog?.type === "delete" && courseById.get(activeDialog.courseId)) || null;
+
+  const handleDialogOpenChange = (open: boolean) => {
+    if (!open) {
+      setActiveDialog(null);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,15 +90,48 @@ export function AssessmentsView({ courses, assessments }: AssessmentsViewProps) 
             active={selectedCourseId === course.id}
             assessmentCount={countsByCourse.get(course.id) ?? 0}
             onClick={() => setSelectedCourseId(course.id)}
+            menu={
+              <CourseCardMenu
+                courseCode={course.code}
+                onEdit={() =>
+                  setActiveDialog({ type: "edit", courseId: course.id })
+                }
+                onDelete={() =>
+                  setActiveDialog({ type: "delete", courseId: course.id })
+                }
+              />
+            }
           />
         ))}
 
-        <AddCourseCard />
+        <AddCourseCard onClick={() => setActiveDialog({ type: "add" })} />
       </div>
 
       <AssessmentsList
         assessments={filteredAssessments}
         selectedCourse={selectedCourse}
+      />
+
+      <AddCourseDialog
+        open={activeDialog?.type === "add"}
+        onOpenChange={handleDialogOpenChange}
+      />
+
+      <EditCourseDialog
+        open={activeDialog?.type === "edit"}
+        onOpenChange={handleDialogOpenChange}
+        course={editingCourse}
+      />
+
+      <DeleteCourseDialog
+        open={activeDialog?.type === "delete"}
+        onOpenChange={handleDialogOpenChange}
+        course={deletingCourse}
+        onDeleted={(deletedId) => {
+          if (selectedCourseId === deletedId) {
+            setSelectedCourseId(null);
+          }
+        }}
       />
     </div>
   );

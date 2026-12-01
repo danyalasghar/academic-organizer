@@ -27,7 +27,9 @@ export async function getCourses(): Promise<Course[]> {
 
 export async function createCourse({ code, name }: CreateCourseInput) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) return;
 
@@ -36,4 +38,20 @@ export async function createCourse({ code, name }: CreateCourseInput) {
     code,
     name: name || null,
   });
+}
+
+export async function updateCourse(
+  id: string,
+  { code, name }: CreateCourseInput
+) {
+  const supabase = await createClient();
+  await supabase
+    .from("courses")
+    .update({ code, name: name || null })
+    .eq("id", id);
+}
+
+export async function deleteCourse(id: string) {
+  const supabase = await createClient();
+  await supabase.from("courses").delete().eq("id", id);
 }
