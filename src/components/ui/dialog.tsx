@@ -78,7 +78,7 @@ function DialogShell({ className, children, ...props }: DialogShellProps) {
         <div
             data-slot="dialog-shell"
             className={cn(
-                "relative grid w-full rounded-2xl p-5 overflow-hidden",
+                "relative grid w-full rounded-4xl p-5 overflow-hidden",
                 "bg-dialog inset-ring inset-ring-dialog-border transform-gpu",
                 className
             )}

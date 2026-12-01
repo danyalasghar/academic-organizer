@@ -2,24 +2,15 @@
 @import "shadcn/tailwind.css";
 @import "tailwindcss";
 
-@font-face {
-    font-family: 'Plus Jakarta Sans Variable';
-    src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
-    font-weight: 200 800;
-    font-style: normal;
-    font-display: swap;
-}
-
-
 @theme inline {
-    --font-sans: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
+    --font-sans: var(--font-plus-jakarta-sans), sans-serif;
 
     --letter-spacing-h1: -2.5px;
     --letter-spacing-h2: -0.7px;
     --letter-spacing-h3: -0.4px;
     --letter-spacing-text: -0.3px;
 
-    --color-background: rgb(5, 5, 5);
+    --color-background: rgb(29, 29, 29);
     --color-foreground: rgb(215, 215, 215);
     --color-secondary: rgb(165, 165, 165);
     --color-muted: rgb(130, 130, 130);
@@ -167,7 +158,7 @@
 }
 
 @utility input-shell {
-    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-lg px-2.5 gap-2.25 outline-none select-none border-0;
+    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-full px-2.5 gap-2.25 outline-none select-none border-0;
 
     @apply text-foreground text-base placeholder:text-muted;
     @apply bg-input inset-ring-1 inset-ring-white/2;

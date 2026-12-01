@@ -24,7 +24,7 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-    "group/tabs-list relative h-9 grid grid-flow-col auto-cols-fr items-center rounded-lg text-muted data-[variant=line]:rounded-none",
+    "group/tabs-list relative h-9 grid grid-flow-col auto-cols-fr items-center rounded-full text-muted data-[variant=line]:rounded-none",
     {
         variants: {
             variant: {
@@ -60,7 +60,7 @@ function TabsList({
 }
 
 const tabsIndicatorVariants = cva(
-    "pointer-events-none absolute left-0 top-0 z-0 rounded-md transform-gpu group-has-[:focus-visible]/tabs-list:focus-ring",
+    "pointer-events-none absolute left-0 top-0 z-0 rounded-full transform-gpu group-has-[:focus-visible]/tabs-list:focus-ring",
     {
         variants: {
             variant: {

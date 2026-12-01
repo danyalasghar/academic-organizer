@@ -177,36 +177,42 @@ function generateStoneGrainTile(
     return dataUrl
 }
 
-function useDevicePixelRatio(): number {
-    const [dpr, setDpr] = React.useState(() =>
-        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
-    )
+function subscribeDpr(callback: () => void) {
+    let mediaQuery: MediaQueryList | null = null
 
-    React.useEffect(() => {
-        if (typeof window === "undefined") return
-
-        let mediaQuery: MediaQueryList | null = null
-
-        const update = () => {
-            const nextDpr = window.devicePixelRatio || 1
-            setDpr(nextDpr)
-            if (mediaQuery) {
-                mediaQuery.removeEventListener("change", update)
-            }
-            mediaQuery = window.matchMedia(`(resolution: ${nextDpr}dppx)`)
-            mediaQuery.addEventListener("change", update)
+    const listen = () => {
+        if (mediaQuery) {
+            mediaQuery.removeEventListener("change", onChange)
         }
+        const dpr = window.devicePixelRatio || 1
+        mediaQuery = window.matchMedia(`(resolution: ${dpr}dppx)`)
+        mediaQuery.addEventListener("change", onChange)
+    }
 
-        update()
+    const onChange = () => {
+        listen()
+        callback()
+    }
 
-        return () => {
-            if (mediaQuery) {
-                mediaQuery.removeEventListener("change", update)
-            }
+    listen()
+
+    return () => {
+        if (mediaQuery) {
+            mediaQuery.removeEventListener("change", onChange)
         }
-    }, [])
+    }
+}
 
-    return dpr
+function getClientDpr(): number {
+    return window.devicePixelRatio || 1
+}
+
+function getServerDpr(): null {
+    return null
+}
+
+function useDevicePixelRatio(): number | null {
+    return React.useSyncExternalStore(subscribeDpr, getClientDpr, getServerDpr)
 }
 
 export function GrainEffect({
@@ -215,7 +221,7 @@ export function GrainEffect({
     contrast = 0.9,
     stone = 0.4,
     blendMode = "soft-light",
-    seed = 1337,
+    seed = 137,
     tileSize = 256,
     className,
     style,
@@ -224,7 +230,7 @@ export function GrainEffect({
     const dpr = useDevicePixelRatio()
 
     const tileUrl = React.useMemo(() => {
-        if (typeof document === "undefined") return ""
+        if (dpr === null || typeof document === "undefined") return ""
         return generateStoneGrainTile(tileSize, dpr, grainSize, contrast, stone, seed)
     }, [tileSize, dpr, grainSize, contrast, stone, seed])
 
