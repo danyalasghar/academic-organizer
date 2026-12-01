@@ -95,7 +95,7 @@ export function AuthCard() {
   };
 
   return (
-    <div className="relative w-full max-w-md overflow-hidden rounded-4xl bg-dialog p-6 shadow-2xl inset-ring inset-ring-dialog-border backdrop-blur-sm transform-gpu">
+    <div className="relative w-full max-w-md overflow-hidden rounded-2xl bg-dialog p-6 shadow-2xl inset-ring inset-ring-dialog-border backdrop-blur-sm transform-gpu">
       <div
         aria-hidden="true"
         inert={true}

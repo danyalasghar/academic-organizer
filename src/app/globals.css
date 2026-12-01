@@ -158,7 +158,7 @@
 }
 
 @utility input-shell {
-    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-full px-2.5 gap-2.25 outline-none select-none border-0;
+    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-lg px-2.5 gap-2.25 outline-none select-none border-0;
 
     @apply text-foreground text-base placeholder:text-muted;
     @apply bg-input inset-ring-1 inset-ring-white/2;
