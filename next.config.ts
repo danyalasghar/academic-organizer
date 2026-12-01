@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
+      "*.svg": {
+        condition: { query: "?react" },
+        loaders: ["@svgr/webpack"],
+        as: "*.js",
+      },
     },
   },
 };

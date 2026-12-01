@@ -1,0 +1,274 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "tailwindcss";
+
+@font-face {
+    font-family: 'Plus Jakarta Sans Variable';
+    src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+    font-weight: 200 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+
+@theme inline {
+    --font-sans: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
+
+    --letter-spacing-h1: -2.5px;
+    --letter-spacing-h2: -0.7px;
+    --letter-spacing-h3: -0.4px;
+    --letter-spacing-text: -0.3px;
+
+    --color-background: rgb(5, 5, 5);
+    --color-foreground: rgb(215, 215, 215);
+    --color-secondary: rgb(165, 165, 165);
+    --color-muted: rgb(130, 130, 130);
+
+    --color-accent: rgb(138 105 230);
+    --color-accent-border: color-mix(in srgb, var(--color-accent) 80%, white);
+    --color-accent-text: rgba(188, 177, 247);
+
+    --color-destructive: rgb(242, 138, 140);
+    --color-success: rgb(165, 230, 205);
+    --color-warning: rgb(240, 215, 150);
+    --color-slate: rgb(186, 199, 218);
+
+    --color-string: rgb(192, 147, 124);
+    --color-symbol: rgb(177, 219, 250);
+    --color-type: rgb(125, 198, 177);
+    --color-parentheses: rgb(243, 216, 63);
+    --color-syntax: rgb(113, 155, 209);
+
+    --color-border: rgba(28, 28, 28);
+    --color-border-hover: rgba(255, 255, 255, 0.25);
+    --color-border-active: rgba(255, 255, 255, 0.8);
+    --color-popup: rgb(0, 0, 0, 0.4);
+
+    --color-dialog: rgb(16, 16, 16);
+    --color-dialog-border: rgb(255, 255, 255, 0.06);
+
+    --color-input: rgba(32, 32, 32);
+    --color-input-hover: rgba(38, 38, 38);
+    --color-input-active: rgba(38, 38, 38);
+
+    --color-card: rgba(12, 12, 12);
+    --color-card-hover: rgba(255, 255, 255, 0.08);
+
+
+    /* === CARD CONTROL === */
+    --background-image-card-active:
+        linear-gradient(160deg,
+            color-mix(in srgb, var(--color-accent) 25%, transparent) 10%,
+            color-mix(in srgb, var(--color-accent) 15%, transparent) 35%,
+            transparent 100%);
+
+
+    /* === BUTTON === */
+    --background-image-button-primary:
+        linear-gradient(20deg,
+            color-mix(in srgb, var(--color-accent) 84%, white) 0%,
+            color-mix(in srgb, var(--color-accent) 84%, black) 55%,
+            color-mix(in srgb, var(--color-accent) 78%, black) 100%);
+
+    --background-image-button-secondary:
+        linear-gradient(20deg, rgb(36, 36, 36) 0%, rgb(42, 42, 42) 55%, rgb(36, 36, 36) 100%);
+
+    --background-image-button-destructive:
+        linear-gradient(20deg,
+            color-mix(in srgb, var(--color-destructive) 30%, rgb(156, 31, 41)) 0%,
+            color-mix(in srgb, var(--color-destructive) 20%, rgb(106, 23, 30)) 55%,
+            color-mix(in srgb, var(--color-destructive) 15%, rgb(140, 16, 27)) 100%);
+
+
+    /* === INDICATOR === */
+    --background-image-indicator-active:
+        linear-gradient(40deg,
+            color-mix(in srgb, var(--color-accent) 90%, white) 0%,
+            color-mix(in srgb, var(--color-accent) 100%, black) 55%,
+            color-mix(in srgb, var(--color-accent) 95%, white) 100%);
+
+
+    /* === BADGE === */
+    --color-badge-accent-shine: color-mix(in srgb, var(--color-accent) 80%, white);
+    --color-badge-slate-shine: color-mix(in srgb, var(--color-slate) 60%, transparent);
+    --color-badge-success-shine: color-mix(in srgb, var(--color-success) 60%, transparent);
+    --color-badge-warning-shine: color-mix(in srgb, var(--color-warning) 60%, transparent);
+    --color-badge-destructive-shine: color-mix(in srgb, var(--color-destructive) 60%, transparent);
+
+    --background-image-badge-accent:
+        radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        linear-gradient(0deg, color-mix(in srgb, var(--color-accent) 40%, black), color-mix(in srgb, var(--color-accent) 40%, black));
+
+    --background-image-badge-slate:
+        radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        linear-gradient(0deg, color-mix(in srgb, var(--color-slate) 22%, black), color-mix(in srgb, var(--color-slate) 22%, black));
+
+    --background-image-badge-success:
+        radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        linear-gradient(0deg, color-mix(in srgb, var(--color-success) 25%, black), color-mix(in srgb, var(--color-success) 25%, black));
+
+    --background-image-badge-warning:
+        radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        linear-gradient(0deg, color-mix(in srgb, var(--color-warning) 25%, black), color-mix(in srgb, var(--color-warning) 25%, black));
+
+    --background-image-badge-destructive:
+        radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
+        linear-gradient(0deg, color-mix(in srgb, var(--color-destructive) 25%, black), color-mix(in srgb, var(--color-destructive) 25%, black));
+
+
+    --radius-lg: 7px;
+    --text-md: 0.9375rem;
+}
+
+
+@property --shine-color {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+}
+
+@property --shine-border-width {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 1px;
+}
+
+
+@utility border-shine {
+    position: relative;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        border: var(--shine-border-width) solid transparent;
+        background: radial-gradient(ellipse var(--shine-size) at var(--shine-origin),
+                var(--shine-color) var(--shine-start),
+                transparent var(--shine-end)) border-box;
+        -webkit-mask:
+            linear-gradient(#fff 0 0) padding-box,
+            linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask:
+            linear-gradient(#fff 0 0) padding-box,
+            linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        transform: translateZ(0);
+        backface-visibility: hidden;
+        opacity: var(--shine-opacity);
+    }
+}
+
+@utility input-shell {
+    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-lg px-2.5 gap-2.25 outline-none select-none border-0;
+
+    @apply text-foreground text-base placeholder:text-muted;
+    @apply bg-input inset-ring-1 inset-ring-white/2;
+
+    @apply focus-within:inset-ring-2 focus-within:inset-ring-accent-border;
+    @apply data-popup-open:inset-ring-2 data-popup-open:inset-ring-accent-border data-popup-open:bg-input-active;
+    @apply data-invalid:inset-ring-2 data-invalid:inset-ring-destructive has-data-invalid:inset-ring-2 has-data-invalid:inset-ring-destructive group-data-invalid/field:inset-ring-2 group-data-invalid/field:inset-ring-destructive;
+    @apply data-disabled:pointer-events-none data-disabled:opacity-50 has-disabled:pointer-events-none has-disabled:opacity-50;
+
+    --shine-border-width: 1px;
+    --shine-size: 85% 100%;
+    --shine-origin: 20% 0%;
+    --shine-color: rgba(255, 255, 255);
+    --shine-start: 10%;
+    --shine-end: 100%;
+    --shine-opacity: 0.1;
+}
+
+@utility focus-ring {
+    @apply ring-2 ring-offset-2 ring-offset-background ring-accent-border;
+}
+
+
+
+:root {
+    --font-feature-settings: "cv02" 1, "cv03" 1, "cv04" 1, "cv11" 1, "calt" 1, "liga" 1;
+}
+
+@layer base {
+
+    *,
+    *::before,
+    *::after {
+        outline: none !important;
+    }
+
+    html {
+        scrollbar-gutter: stable;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+
+    *::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    *::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.16);
+        border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.28);
+    }
+
+    body {
+        @apply font-sans antialiased bg-background text-foreground outline-none;
+        font-weight: var(--font-weight-normal);
+        letter-spacing: var(--letter-spacing-text);
+        background-color: rgb(10, 10, 10);
+        position: relative;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: var(--font-feature-settings);
+    }
+
+    body:has([data-slot="dialog-overlay"]) {
+        overflow: hidden;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+}
+
+.react-colorful {
+    overflow: visible !important;
+    border-radius: 4px !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.react-colorful__saturation {
+    border-radius: 4px 4px 0px 0px !important;
+    border-bottom: none !important;
+}
+
+.react-colorful__hue {
+    border-radius: 0 0 4px 4px !important;
+    border-top: none !important;
+}
