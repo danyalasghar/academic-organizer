@@ -2,19 +2,22 @@
 
 import { Plus } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+
 export interface AddCourseCardProps {
   onClick: () => void;
 }
 
 export function AddCourseCard({ onClick }: AddCourseCardProps) {
   return (
-    <button
+    <Button
       type="button"
+      variant="dashed"
       onClick={onClick}
-      className="group relative flex h-20 w-50 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-border bg-card px-3.75 py-4 text-muted cursor-pointer select-none outline-none backdrop-blur-xs transform-gpu transition-colors hover:border-white/30 hover:text-foreground focus-visible:focus-ring"
+      className="h-20 w-full flex-col gap-1.5 px-3.75 py-4"
     >
-      <Plus className="size-5 transition-colors group-hover:text-foreground" />
+      <Plus className="size-5" aria-hidden="true" />
       <span className="font-medium leading-none">Add course</span>
-    </button>
+    </Button>
   );
 }

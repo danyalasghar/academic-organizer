@@ -17,7 +17,8 @@ async function AssessmentsSection() {
 export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Assessments" />
+      <PageHeader title="Courses & Assessments" />
+
 
       <Suspense fallback={null}>
         <AssessmentsSection />

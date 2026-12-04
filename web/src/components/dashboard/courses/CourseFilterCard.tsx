@@ -3,7 +3,6 @@
 import type * as React from "react";
 
 import { ShineEffect } from "@/components/ui/effects/shine-effect";
-import { cn } from "@/lib/utils";
 
 export interface CourseFilterCardProps {
   title: string;
@@ -22,12 +21,8 @@ export function CourseFilterCard({
 }: CourseFilterCardProps) {
   return (
     <div
-      className={cn(
-        "group relative h-20 w-50 shrink-0 rounded-lg backdrop-blur-xs transform-gpu transition-[box-shadow,background-color]",
-        active
-          ? "bg-card-active inset-ring-2 inset-ring-accent"
-          : "bg-card inset-ring-2 inset-ring-border hover:inset-ring-white/15"
-      )}
+      data-active={active || undefined}
+      className="card-shell group relative h-20 w-full hover:not-data-active:inset-ring-white/15"
     >
       <ShineEffect
         originX={10}
@@ -44,11 +39,7 @@ export function CourseFilterCard({
         onClick={onClick}
         className="relative z-1 flex size-full flex-col items-start justify-center gap-2.5 rounded-[inherit] px-3.75 py-4 text-left cursor-pointer select-none outline-none focus-visible:focus-ring"
       >
-        <span
-          className={cn(
-            "w-full truncate leading-none! text-lg font-medium text-foreground",
-          )}
-        >
+        <span className="w-full truncate leading-none! text-lg font-medium text-foreground">
           {title}
         </span>
 

@@ -177,6 +177,11 @@
     --shine-opacity: 0.1;
 }
 
+@utility card-shell {
+    @apply rounded-lg bg-card inset-ring-2 inset-ring-border backdrop-blur-xs transform-gpu transition;
+    @apply data-active:bg-card-active data-active:inset-ring-accent;
+}
+
 @utility focus-ring {
     @apply ring-2 ring-offset-2 ring-offset-background ring-accent-border;
 }

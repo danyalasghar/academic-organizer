@@ -7,6 +7,7 @@ export interface PageHeaderProps {
   description?: string;
   action?: ReactNode;
   className?: string;
+  headerClassName?: string;
 }
 
 export function PageHeader({
@@ -14,6 +15,7 @@ export function PageHeader({
   description,
   action,
   className,
+  headerClassName,
 }: PageHeaderProps) {
   return (
     <div
@@ -23,7 +25,7 @@ export function PageHeader({
       )}
     >
       <div className="flex flex-col gap-1">
-        <h1 className="text-4xl font-semibold tracking-h2 text-foreground">
+        <h1 className={cn("text-4xl font-semibold tracking-h2 text-foreground", headerClassName)}>
           {title}
         </h1>
         {description && (

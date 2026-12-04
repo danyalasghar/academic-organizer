@@ -19,6 +19,8 @@ const buttonVariants = cva(
         destructive: "bg-button-destructive inset-ring-white/5",
         ghost: "bg-transparent inset-ring-0 hover:bg-white/10 text-foreground",
         link: "h-auto p-0 bg-transparent inset-ring-0 gap-1 underline-offset-4 hover:underline",
+        dashed:
+          "h-auto border-2 border-dashed border-border inset-ring-0 bg-card text-muted backdrop-blur-xs transition-colors hover:brightness-100 hover:border-white/30 hover:text-foreground",
       },
     },
     defaultVariants: {
@@ -33,6 +35,7 @@ const buttonShineMap = {
   destructive: { start: 25, end: 120, opacity: 0.35 },
   ghost: { start: 0, end: 0, opacity: 0 },
   link: { start: 0, end: 0, opacity: 0 },
+  dashed: { start: 0, end: 0, opacity: 0 },
 }
 
 function Button({
