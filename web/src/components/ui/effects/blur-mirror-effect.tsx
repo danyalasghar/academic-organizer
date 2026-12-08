@@ -8,6 +8,8 @@ export interface BlurMirrorEffectProps extends React.ComponentProps<"div"> {
     contentClassName?: string
     scale?: number
     blurAmount?: number
+    brightness?: number
+    saturate?: number
     translateX?: number
     translateY?: number
 }
@@ -18,12 +20,12 @@ export function BlurMirrorEffect({
     contentClassName,
     scale = 0,
     blurAmount = 1,
+    brightness = 0.6,
+    saturate = 0.8,
     translateX = 0,
     translateY = 0,
     ...props
 }: BlurMirrorEffectProps) {
-    const [staticBackground] = React.useState(() => children)
-
     return (
         <div
             aria-hidden="true"
@@ -38,16 +40,15 @@ export function BlurMirrorEffect({
             <div
                 className={cn(
                     "absolute inset-0 pointer-events-none select-none overflow-hidden",
-                    "origin-center opacity-38",
-                    "[contain:strict] [content-visibility:auto]",
+                    "origin-center opacity-38 backface-hidden",
                     contentClassName
                 )}
                 style={{
-                    transform: `translate(${translateX}px, ${translateY}px) scale(${scale})`,
-                    filter: `blur(${blurAmount}px) brightness(0.6) saturate(0.8)`,
+                    transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scale})`,
+                    filter: `blur(${blurAmount}px) brightness(${brightness}) saturate(${saturate})`,
                 }}
             >
-                {staticBackground}
+                {children}
             </div>
         </div>
     )

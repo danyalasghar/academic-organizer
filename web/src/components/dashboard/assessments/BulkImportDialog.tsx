@@ -1,8 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { XIcon } from "lucide-react";
 
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +23,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
+import {
+  FileUpload,
+  FileUploadDropzone,
+  FileUploadList,
+} from "@/components/ui/file-upload";
 import {
   Select,
   SelectContent,
@@ -22,8 +36,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import type { Course } from "@/services/courses";
+
+const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.csv,.png,.jpg,.jpeg";
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export interface BulkImportDialogProps {
   open: boolean;
@@ -32,65 +48,28 @@ export interface BulkImportDialogProps {
   defaultCourseId?: string | null;
 }
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function BulkImportDialog({
   open,
   onOpenChange,
   courses,
   defaultCourseId = null,
 }: BulkImportDialogProps) {
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [courseId, setCourseId] = React.useState<string>(
     defaultCourseId ?? courses[0]?.id ?? ""
   );
-  const [file, setFile] = React.useState<File | null>(null);
-  const [isDragging, setIsDragging] = React.useState(false);
+  const [files, setFiles] = React.useState<File[]>([]);
   const [wasOpen, setWasOpen] = React.useState(open);
 
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setCourseId(defaultCourseId ?? courses[0]?.id ?? "");
-      setFile(null);
-      setIsDragging(false);
+      setFiles([]);
     }
   }
 
   const selectedCourse = courses.find((course) => course.id === courseId);
-
-  const handleSelectFile = (nextFile: File | null) => {
-    setFile(nextFile);
-    if (!nextFile && fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    if (!isDragging) {
-      setIsDragging(true);
-    }
-  };
-
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setIsDragging(false);
-    }
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(false);
-    const droppedFile = event.dataTransfer.files?.[0] ?? null;
-    if (droppedFile) {
-      handleSelectFile(droppedFile);
-    }
-  };
+  const file = files[0] ?? null;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,77 +118,43 @@ export function BulkImportDialog({
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="bulk-import-file">File</FieldLabel>
+              <FieldTitle>File</FieldTitle>
 
-              <input
-                ref={fileInputRef}
-                id="bulk-import-file"
-                type="file"
-                accept=".pdf,.docx,.txt,.csv,.png,.jpg,.jpeg"
-                className="sr-only"
-                onChange={(event) => {
-                  handleSelectFile(event.target.files?.[0] ?? null);
-                }}
-              />
-
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={cn(
-                  "rounded-lg border-2 border-dashed bg-input transition-colors",
-                  isDragging
-                    ? "border-accent-border bg-accent/10"
-                    : "border-border hover:border-white/25"
-                )}
+              <FileUpload
+                accept={ACCEPTED_FILE_TYPES}
+                multiple={false}
+                maxSize={MAX_FILE_SIZE_BYTES}
+                files={files}
+                onFilesChange={setFiles}
               >
-                {file ? (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <FileText
-                        className="size-5 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {file.name}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {formatFileSize(file.size)}
-                        </span>
-                      </div>
-                    </div>
+                <FileUploadDropzone title="Drop a file here or click to browse" />
 
-                    <button
-                      type="button"
-                      onClick={() => handleSelectFile(null)}
-                      aria-label="Remove file"
-                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted cursor-pointer outline-none transition-colors hover:bg-white/10 hover:text-foreground focus-visible:focus-ring"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex w-full flex-col items-center justify-center gap-2 rounded-[inherit] px-4 py-8 text-center cursor-pointer select-none outline-none focus-visible:focus-ring"
-                  >
-                    <Upload
-                      className="size-5 text-muted"
-                      aria-hidden="true"
-                    />
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium text-foreground">
-                        Drop a file here, or click to browse
-                      </span>
-                      <span className="text-xs text-muted">
-                        PDF, DOCX, CSV, TXT, or image
-                      </span>
-                    </div>
-                  </button>
-                )}
-              </div>
+                <FileUploadList
+
+                  showHeader={false}>
+                  {files.map((item, index) => (
+                    <Attachment key={`${item.name}-${item.size}-${index}`}>
+                      <AttachmentMedia file={item} />
+
+                      <AttachmentContent>
+                        <AttachmentTitle file={item} />
+                        <AttachmentDescription file={item} />
+                      </AttachmentContent>
+
+                      <AttachmentActions>
+                        <AttachmentAction
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() =>
+                            setFiles(files.filter((_, i) => i !== index))
+                          }
+                        >
+                          <XIcon />
+                        </AttachmentAction>
+                      </AttachmentActions>
+                    </Attachment>
+                  ))}
+                </FileUploadList>
+              </FileUpload>
             </Field>
           </DialogBody>
 

@@ -221,7 +221,7 @@ export function GrainEffect({
     contrast = 0.9,
     stone = 0.4,
     blendMode = "soft-light",
-    seed = 137,
+    seed = 1337,
     tileSize = 256,
     className,
     style,

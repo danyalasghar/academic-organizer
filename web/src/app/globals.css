@@ -241,7 +241,7 @@
         font-feature-settings: var(--font-feature-settings);
     }
 
-    body:has([data-slot="dialog-overlay"]) {
+    body:has([data-slot="dialog-overlay"][data-open]) {
         overflow: hidden;
     }
 

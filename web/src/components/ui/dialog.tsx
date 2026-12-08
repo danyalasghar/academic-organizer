@@ -48,11 +48,13 @@ const DIALOG_INNER_BLUR_VARIANTS = {
 
 function DialogOverlay({
     className,
+    forceRender = true,
     ...props
 }: DialogPrimitive.Backdrop.Props) {
     return (
         <DialogPrimitive.Backdrop
             data-slot="dialog-overlay"
+            forceRender={forceRender}
             render={(backdropProps, state) => (
                 <motion.div
                     {...(backdropProps as React.ComponentProps<typeof motion.div>)}
@@ -63,7 +65,7 @@ function DialogOverlay({
                 />
             )}
             className={cn(
-                "fixed inset-0 isolate z-50 bg-black/50 data-closed:pointer-events-none",
+                "fixed inset-0 isolate z-50 bg-black/50 backdrop-blur-xs data-closed:pointer-events-none",
                 className
             )}
             {...props}
@@ -78,7 +80,7 @@ function DialogShell({ className, children, ...props }: DialogShellProps) {
         <div
             data-slot="dialog-shell"
             className={cn(
-                "relative grid w-full rounded-2xl p-5 overflow-hidden",
+                "relative flex w-full flex-col rounded-2xl p-5 overflow-hidden",
                 "bg-dialog inset-ring inset-ring-dialog-border transform-gpu",
                 className
             )}
@@ -93,7 +95,7 @@ function DialogShell({ className, children, ...props }: DialogShellProps) {
 
             <ShineEffect opacity={0.3} />
 
-            <BlurMirrorEffect contentClassName="grid gap-4 w-full p-5">
+            <BlurMirrorEffect contentClassName="flex w-full flex-col gap-4 p-5">
                 {children}
             </BlurMirrorEffect>
 
@@ -123,7 +125,7 @@ function DialogContent({
                         >
                             <DialogShell>
                                 <motion.div
-                                    className="grid w-full"
+                                    className="flex w-full min-w-0 flex-col"
                                     initial={false}
                                     animate={state.open ? "open" : "closed"}
                                     variants={DIALOG_INNER_BLUR_VARIANTS}
@@ -190,7 +192,7 @@ function DialogBody({
         <div
             data-slot="dialog-body"
             className={cn(
-                "-mx-5 flex flex-col p-5",
+                "-mx-5 flex min-w-0 flex-col p-5",
                 className
             )}
             {...props}
