@@ -3,7 +3,10 @@
 import * as React from "react";
 import { XIcon } from "lucide-react";
 
-import { requestBulkImportUploadAction } from "@/actions/imports";
+import {
+  createBulkImportJobAction,
+  requestBulkImportUploadUrlAction,
+} from "@/actions/imports";
 import {
   Attachment,
   AttachmentAction,
@@ -85,15 +88,15 @@ export function BulkImportDialog({
 
     try {
       const contentType = file.type || "application/octet-stream";
-      const presignResult = await requestBulkImportUploadAction({
+      const presignResult = await requestBulkImportUploadUrlAction({
         courseId,
         filename: file.name,
         contentType,
         fileSize: file.size,
       });
 
-      if (presignResult.error || !presignResult.uploadUrl) {
-        setError(presignResult.error ?? "Failed to get upload URL.");
+      if (!presignResult.ok) {
+        setError(presignResult.error);
         return;
       }
 
@@ -106,13 +109,25 @@ export function BulkImportDialog({
       });
 
       if (!uploadResponse.ok) {
-        setError(`Failed to upload file to S3 (status ${uploadResponse.status}).`);
+        setError("Failed to upload file. Please try again.");
+        return;
+      }
+
+      const jobResult = await createBulkImportJobAction({
+        courseId,
+        s3Key: presignResult.s3Key,
+        fileName: file.name,
+        fileSize: file.size,
+      });
+
+      if (!jobResult.ok) {
+        setError(jobResult.error);
         return;
       }
 
       onOpenChange(false);
     } catch {
-      setError("An unexpected error occurred while uploading the file.");
+      setError("Internal server error. Please try again later.");
     } finally {
       setIsUploading(false);
     }

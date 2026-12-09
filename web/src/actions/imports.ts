@@ -1,13 +1,24 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import {
-  requestBulkImportUpload,
-  type RequestBulkImportUploadInput,
-  type RequestBulkImportUploadResult,
+  createBulkImportJob,
+  requestBulkImportUploadUrl,
+  type CreateBulkImportJobInput,
+  type CreateBulkImportJobResult,
+  type RequestBulkImportUploadUrlInput,
+  type RequestBulkImportUploadUrlResult,
 } from "@/services/imports";
 
-export async function requestBulkImportUploadAction(
-  input: RequestBulkImportUploadInput
-): Promise<RequestBulkImportUploadResult> {
-  return requestBulkImportUpload(input);
+export async function requestBulkImportUploadUrlAction(input: RequestBulkImportUploadUrlInput): Promise<RequestBulkImportUploadUrlResult> {
+  return requestBulkImportUploadUrl(input);
+}
+
+export async function createBulkImportJobAction(input: CreateBulkImportJobInput): Promise<CreateBulkImportJobResult> {
+  const result = await createBulkImportJob(input);
+  if (result.ok) {
+    revalidatePath("/dashboard");
+  }
+  return result;
 }

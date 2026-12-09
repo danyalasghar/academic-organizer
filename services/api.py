@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import secrets
@@ -13,6 +14,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from schemas import PresignRequest, PresignResponse
 
 load_dotenv()
+
+logger = logging.getLogger("uvicorn.error")
+
+INTERNAL_SERVER_ERROR = "Internal server error."
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv", ".png", ".jpg", ".jpeg"}
 ALLOWED_CONTENT_TYPES = {
@@ -38,14 +43,19 @@ app.add_middleware(
 )
 
 
-def _get_s3_client():
-    region = os.environ.get("AWS_REGION")
-    if not region:
+def _require_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        logger.error("%s is not configured.", name)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="AWS_REGION is not configured.",
+            detail=INTERNAL_SERVER_ERROR,
         )
-    return boto3.client("s3", region_name=region)
+    return value
+
+
+def _get_s3_client():
+    return boto3.client("s3", region_name=_require_env("AWS_REGION"))
 
 
 def _sanitize_filename(filename: str) -> str:
@@ -64,25 +74,16 @@ def create_presigned_url(
     body: PresignRequest,
     internal_secret: str | None = Header(default=None),
 ):
-    expected_secret = os.environ.get("INTERNAL_API_SECRET")
-    if not expected_secret:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="INTERNAL_API_SECRET is not configured.",
-        )
+    expected_secret = _require_env("INTERNAL_API_SECRET")
 
     if not internal_secret or not secrets.compare_digest(internal_secret, expected_secret):
+        logger.error("Rejected /imports/presign request: invalid Internal-Secret header.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid internal API secret.",
+            detail="Unauthorized.",
         )
 
-    bucket = os.environ.get("S3_BUCKET_NAME")
-    if not bucket:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="S3_BUCKET_NAME is not configured.",
-        )
+    bucket = _require_env("S3_BUCKET_NAME")
 
     safe_name = _sanitize_filename(body.filename)
     extension = Path(safe_name).suffix.lower()
@@ -114,9 +115,10 @@ def create_presigned_url(
             ExpiresIn=60,
         )
     except (BotoCoreError, ClientError) as exc:
+        logger.exception("Failed to generate S3 presigned URL for key %s", s3_key)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to generate presigned URL: {exc}",
+            detail=INTERNAL_SERVER_ERROR,
         ) from exc
 
     return PresignResponse(upload_url=upload_url, s3_key=s3_key)
