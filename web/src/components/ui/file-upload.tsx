@@ -4,16 +4,7 @@ import * as React from "react"
 import { UploadIcon } from "lucide-react"
 import { cn, formatFileSize } from "@/lib/utils"
 import { ShineEffect } from "./effects/shine-effect"
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { ErrorDialog } from "@/components/ui/error-dialog"
 
 export type FileRejectionCode = "file-invalid-type" | "file-too-large" | "too-many-files"
 
@@ -238,17 +229,12 @@ function FileUpload({
                 {children}
             </div>
 
-            <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
-                <DialogContent className="max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle className="text-xl">{errorDialog.title}</DialogTitle>
-                        <DialogDescription className="break-words">{errorDialog.description}</DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="pt-2">
-                        <DialogClose render={<Button variant="secondary" className="w-full">Got it</Button>} />
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ErrorDialog
+                open={errorOpen}
+                onOpenChange={setErrorOpen}
+                title={errorDialog.title}
+                description={errorDialog.description}
+            />
         </FileUploadContext.Provider>
     )
 }

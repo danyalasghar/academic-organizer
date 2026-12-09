@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
 import {
   FileUpload,
@@ -63,7 +64,8 @@ export function BulkImportDialog({
   );
   const [files, setFiles] = React.useState<File[]>([]);
   const [isUploading, setIsUploading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [errorOpen, setErrorOpen] = React.useState(false);
+  const [errorDialog, setErrorDialog] = React.useState({ title: "", description: "" });
   const [wasOpen, setWasOpen] = React.useState(open);
 
   if (open !== wasOpen) {
@@ -72,19 +74,23 @@ export function BulkImportDialog({
       setCourseId(defaultCourseId ?? courses[0]?.id ?? "");
       setFiles([]);
       setIsUploading(false);
-      setError(null);
+      setErrorOpen(false);
     }
   }
 
   const selectedCourse = courses.find((course) => course.id === courseId);
   const file = files[0] ?? null;
 
+  const showError = (title: string, description: string) => {
+    setErrorDialog({ title, description });
+    setErrorOpen(true);
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!courseId || !file || isUploading) return;
 
     setIsUploading(true);
-    setError(null);
 
     try {
       const contentType = file.type || "application/octet-stream";
@@ -96,7 +102,7 @@ export function BulkImportDialog({
       });
 
       if (!presignResult.ok) {
-        setError(presignResult.error);
+        showError("Import failed", presignResult.error);
         return;
       }
 
@@ -109,7 +115,10 @@ export function BulkImportDialog({
       });
 
       if (!uploadResponse.ok) {
-        setError("Failed to upload file. Please try again.");
+        showError(
+          "Upload failed",
+          "Failed to upload file. Please try again."
+        );
         return;
       }
 
@@ -121,13 +130,16 @@ export function BulkImportDialog({
       });
 
       if (!jobResult.ok) {
-        setError(jobResult.error);
+        showError("Import failed", jobResult.error);
         return;
       }
 
       onOpenChange(false);
     } catch {
-      setError("Internal server error. Please try again later.");
+      showError(
+        "Import failed",
+        "Internal server error. Please try again later."
+      );
     } finally {
       setIsUploading(false);
     }
@@ -182,10 +194,7 @@ export function BulkImportDialog({
                 multiple={false}
                 maxSize={MAX_FILE_SIZE_BYTES}
                 files={files}
-                onFilesChange={(nextFiles) => {
-                  setFiles(nextFiles);
-                  if (error) setError(null);
-                }}
+                onFilesChange={setFiles}
               >
                 <FileUploadDropzone title="Drop a file here or click to browse" />
 
@@ -216,11 +225,6 @@ export function BulkImportDialog({
                 </FileUploadList>
               </FileUpload>
             </Field>
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
           </DialogBody>
 
           <DialogFooter>
@@ -239,6 +243,13 @@ export function BulkImportDialog({
             </Button>
           </DialogFooter>
         </form>
+
+        <ErrorDialog
+          open={errorOpen}
+          onOpenChange={setErrorOpen}
+          title={errorDialog.title}
+          description={errorDialog.description}
+        />
       </DialogContent>
     </Dialog>
   );
