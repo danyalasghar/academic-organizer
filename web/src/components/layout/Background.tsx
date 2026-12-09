@@ -14,7 +14,7 @@ export function Background() {
         fill
         preload
         placeholder="blur"
-        className="object-cover object-center"
+        className="object-cover object-center opacity-100"
       />
       <GrainEffect
         className="z-1"

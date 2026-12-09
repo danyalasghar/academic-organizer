@@ -3,6 +3,7 @@
 import * as React from "react";
 import { XIcon } from "lucide-react";
 
+import { requestBulkImportUploadAction } from "@/actions/imports";
 import {
   Attachment,
   AttachmentAction,
@@ -58,6 +59,8 @@ export function BulkImportDialog({
     defaultCourseId ?? courses[0]?.id ?? ""
   );
   const [files, setFiles] = React.useState<File[]>([]);
+  const [isUploading, setIsUploading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const [wasOpen, setWasOpen] = React.useState(open);
 
   if (open !== wasOpen) {
@@ -65,15 +68,54 @@ export function BulkImportDialog({
     if (open) {
       setCourseId(defaultCourseId ?? courses[0]?.id ?? "");
       setFiles([]);
+      setIsUploading(false);
+      setError(null);
     }
   }
 
   const selectedCourse = courses.find((course) => course.id === courseId);
   const file = files[0] ?? null;
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!courseId || !file) return;
+    if (!courseId || !file || isUploading) return;
+
+    setIsUploading(true);
+    setError(null);
+
+    try {
+      const contentType = file.type || "application/octet-stream";
+      const presignResult = await requestBulkImportUploadAction({
+        courseId,
+        filename: file.name,
+        contentType,
+        fileSize: file.size,
+      });
+
+      if (presignResult.error || !presignResult.uploadUrl) {
+        setError(presignResult.error ?? "Failed to get upload URL.");
+        return;
+      }
+
+      const uploadResponse = await fetch(presignResult.uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": contentType,
+        },
+        body: file,
+      });
+
+      if (!uploadResponse.ok) {
+        setError(`Failed to upload file to S3 (status ${uploadResponse.status}).`);
+        return;
+      }
+
+      onOpenChange(false);
+    } catch {
+      setError("An unexpected error occurred while uploading the file.");
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -125,7 +167,10 @@ export function BulkImportDialog({
                 multiple={false}
                 maxSize={MAX_FILE_SIZE_BYTES}
                 files={files}
-                onFilesChange={setFiles}
+                onFilesChange={(nextFiles) => {
+                  setFiles(nextFiles);
+                  if (error) setError(null);
+                }}
               >
                 <FileUploadDropzone title="Drop a file here or click to browse" />
 
@@ -156,16 +201,26 @@ export function BulkImportDialog({
                 </FileUploadList>
               </FileUpload>
             </Field>
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
           </DialogBody>
 
           <DialogFooter>
             <DialogClose
-              render={<Button type="button" variant="secondary" />}
+              render={
+                <Button type="button" variant="secondary" disabled={isUploading} />
+              }
             >
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={!courseId || !file}>
-              Import
+            <Button
+              type="submit"
+              disabled={!courseId || !file || isUploading}
+            >
+              {isUploading ? "Importing..." : "Import"}
             </Button>
           </DialogFooter>
         </form>
