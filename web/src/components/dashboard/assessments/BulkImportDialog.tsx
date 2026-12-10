@@ -106,7 +106,7 @@ export function BulkImportDialog({
         return;
       }
 
-      const uploadResponse = await fetch(presignResult.uploadUrl, {
+      const s3UploadResponse = await fetch(presignResult.uploadUrl, {
         method: "PUT",
         headers: {
           "Content-Type": contentType,
@@ -114,7 +114,7 @@ export function BulkImportDialog({
         body: file,
       });
 
-      if (!uploadResponse.ok) {
+      if (!s3UploadResponse.ok) {
         showError(
           "Upload failed",
           "Failed to upload file. Please try again."

@@ -6,7 +6,11 @@ import { cn, formatFileSize } from "@/lib/utils"
 import { ShineEffect } from "./effects/shine-effect"
 import { ErrorDialog } from "@/components/ui/error-dialog"
 
-export type FileRejectionCode = "file-invalid-type" | "file-too-large" | "too-many-files"
+export enum FileRejectionCode {
+    FILE_INVALID_TYPE = "file-invalid-type",
+    FILE_TOO_LARGE = "file-too-large",
+    TOO_MANY_FILES = "too-many-files",
+}
 
 export interface FileRejection {
     file: File
@@ -48,8 +52,86 @@ function formatMeta(maxFiles?: number, maxSize?: number): string | undefined {
     return parts.length > 0 ? parts.join(" · ") : undefined
 }
 
+function getProvidedFileType(file: File): string {
+    const name = file.name.trim()
+    const ext = name.includes(".") ? name.split(".").pop()?.trim() : ""
+    if (ext) return ext.toUpperCase()
+    return file.type || "Unknown"
+}
+
 function isSameFile(a: File, b: File): boolean {
     return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
+}
+
+function TooManyFilesErrorBody({
+    uploaded,
+    maxAllowed,
+}: {
+    uploaded: number
+    maxAllowed: number
+}) {
+    return (
+        <div className="overflow-hidden rounded-xl bg-white/4 divide-y divide-white/6 px-3.5">
+            <div className="flex justify-between py-2.5">
+                <span className="text-foreground font-medium">Uploaded</span>
+                <span className="tabular-nums text-destructive">
+                    {uploaded} {uploaded === 1 ? "file" : "files"}
+                </span>
+            </div>
+            <div className="flex justify-between py-2.5">
+                <span className="text-foreground font-medium">Max allowed</span>
+                <span className="tabular-nums text-secondary">
+                    {maxAllowed} {maxAllowed === 1 ? "file" : "files"}
+                </span>
+            </div>
+        </div>
+    )
+}
+
+function InvalidFileTypeErrorBody({
+    providedType,
+    acceptedTypes,
+}: {
+    providedType: string
+    acceptedTypes: string
+}) {
+    return (
+        <div className="overflow-hidden rounded-xl bg-white/4 divide-y divide-white/6 px-3.5">
+            <div className="flex flex-col py-2.5">
+                <span className="text-foreground font-medium">Provided</span>
+                <span className="text-destructive">{providedType}</span>
+            </div>
+            <div className="flex flex-col py-2.5">
+                <span className="text-foreground font-medium">Accepted</span>
+                <span className="text-secondary">{acceptedTypes}</span>
+            </div>
+        </div>
+    )
+}
+
+function FileTooLargeErrorBody({
+    fileSize,
+    maxAllowed,
+}: {
+    fileSize: number
+    maxAllowed: number
+}) {
+    return (
+        <div className="overflow-hidden rounded-xl bg-white/4 divide-y divide-white/6 px-3.5">
+            <div className="flex flex-col py-2.5">
+                <span className="text-foreground font-medium">File size</span>
+                <span className="tabular-nums text-secondary">
+                    {formatFileSize(fileSize)}
+                </span>
+            </div>
+            <div className="flex flex-col py-2.5 font-medium">
+                <span className="text-foreground">Max allowed</span>
+                <span className="tabular-nums text-secondary">
+                    {formatFileSize(maxAllowed)}
+                </span>
+            </div>
+        </div>
+    )
 }
 
 interface FileUploadContextValue {
@@ -112,7 +194,11 @@ function FileUpload({
     const inputRef = React.useRef<HTMLInputElement>(null)
     const [uncontrolledFiles, setUncontrolledFiles] = React.useState<File[]>(defaultFiles)
     const [errorOpen, setErrorOpen] = React.useState(false)
-    const [errorDialog, setErrorDialog] = React.useState({ title: "", description: "" })
+    const [errorDialog, setErrorDialog] = React.useState<{
+        title: string
+        description: string
+        body?: React.ReactNode
+    }>({ title: "", description: "" })
     const [isDragging, setIsDragging] = React.useState(false)
 
     const isControlled = controlledFiles !== undefined
@@ -128,8 +214,8 @@ function FileUpload({
         if (!disabled) inputRef.current?.click()
     }
 
-    const showError = (title: string, description: string) => {
-        setErrorDialog({ title, description })
+    const showError = (title: string, description: string, body?: React.ReactNode) => {
+        setErrorDialog({ title, description, body })
         setErrorOpen(true)
     }
 
@@ -140,12 +226,23 @@ function FileUpload({
 
         const baseFiles = multiple ? files : []
         if (effectiveLimit !== undefined && baseFiles.length + candidates.length > effectiveLimit) {
-            const description =
-                effectiveLimit === 1
-                    ? "You can only upload 1 file at a time."
-                    : `You can only upload up to ${effectiveLimit} files.`
-            showError("Too many uploads", description)
-            onFilesRejected?.(candidates.map((file) => ({ file, code: "too-many-files", message: description })))
+            const description = "Select fewer files and try again."
+            const totalSelected = baseFiles.length + candidates.length
+            showError(
+                "Too many uploads",
+                description,
+                <TooManyFilesErrorBody
+                    uploaded={totalSelected}
+                    maxAllowed={effectiveLimit}
+                />
+            )
+            onFilesRejected?.(
+                candidates.map((file) => ({
+                    file,
+                    code: FileRejectionCode.TOO_MANY_FILES,
+                    message: description,
+                }))
+            )
             return
         }
 
@@ -154,19 +251,37 @@ function FileUpload({
 
         for (const file of candidates) {
             if (!matchesAccept(file, accept)) {
-                rejections.push({ file, code: "file-invalid-type", message: `${file.name} is not an accepted file type.` })
+                rejections.push({
+                    file,
+                    code: FileRejectionCode.FILE_INVALID_TYPE,
+                    message: `${file.name} isn't supported.`,
+                })
             } else if (maxSize !== undefined && file.size > maxSize) {
-                rejections.push({ file, code: "file-too-large", message: `${file.name} exceeds the ${formatFileSize(maxSize)} limit.` })
+                rejections.push({
+                    file,
+                    code: FileRejectionCode.FILE_TOO_LARGE,
+                    message: `${file.name} is too large to upload.`,
+                })
             } else {
                 accepted.push(file)
             }
         }
 
         if (rejections.length > 0) {
-            const first = rejections[0]
+            const firstError = rejections[0]
+            const acceptedTypes = formatAccept(accept)
+            let body: React.ReactNode
+
+            if (firstError.code === FileRejectionCode.FILE_INVALID_TYPE && acceptedTypes) {
+                body = (<InvalidFileTypeErrorBody providedType={getProvidedFileType(firstError.file)} acceptedTypes={acceptedTypes} />)
+            } else if (firstError.code === FileRejectionCode.FILE_TOO_LARGE && maxSize !== undefined) {
+                body = (<FileTooLargeErrorBody fileSize={firstError.file.size} maxAllowed={maxSize} />)
+            }
+
             showError(
-                first.code === "file-too-large" ? "File too large" : "Unsupported file type",
-                first.message
+                firstError.code === FileRejectionCode.FILE_TOO_LARGE ? "File too large" : "Incorrect file type",
+                firstError.message,
+                body
             )
             onFilesRejected?.(rejections)
         }
@@ -234,7 +349,9 @@ function FileUpload({
                 onOpenChange={setErrorOpen}
                 title={errorDialog.title}
                 description={errorDialog.description}
-            />
+            >
+                {errorDialog.body}
+            </ErrorDialog>
         </FileUploadContext.Provider>
     )
 }
