@@ -22,7 +22,7 @@ export function CourseFilterCard({
   return (
     <div
       data-active={active || undefined}
-      className="card-shell group relative h-20 w-full hover:not-data-active:inset-ring-white/15"
+      className="card-shell group relative w-full hover:not-data-active:inset-ring-white/15"
     >
       <ShineEffect
         originX={10}
@@ -37,9 +37,9 @@ export function CourseFilterCard({
         type="button"
         aria-pressed={active}
         onClick={onClick}
-        className="relative z-1 flex size-full flex-col items-start justify-center gap-2.5 rounded-[inherit] px-3.75 py-4 text-left cursor-pointer select-none outline-none focus-visible:focus-ring"
+        className="relative z-1 flex size-full flex-col items-start justify-center gap-1.75 rounded-[inherit] px-3.75 py-4 text-left cursor-pointer select-none outline-none focus-visible:focus-ring"
       >
-        <span className="w-full truncate leading-none! text-lg font-medium text-foreground">
+        <span className="w-full truncate leading-none text-lg font-medium text-foreground">
           {title}
         </span>
 

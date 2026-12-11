@@ -1,18 +1,20 @@
 "use client";
 
 import * as React from "react";
+import { Plus, Upload } from "lucide-react";
 
 import { AddAssessmentDialog } from "@/components/dashboard/assessments/AddAssessmentDialog";
 import { AssessmentsList } from "@/components/dashboard/assessments/AssessmentsList";
 import { BulkImportDialog } from "@/components/dashboard/assessments/BulkImportDialog";
 import { DeleteAssessmentDialog } from "@/components/dashboard/assessments/DeleteAssessmentDialog";
 import { EditAssessmentDialog } from "@/components/dashboard/assessments/EditAssessmentDialog";
-import { AddCourseCard } from "@/components/dashboard/courses/AddCourseCard";
 import { AddCourseDialog } from "@/components/dashboard/courses/AddCourseDialog";
 import { CourseCardMenu } from "@/components/dashboard/courses/CourseCardMenu";
 import { CourseFilterCard } from "@/components/dashboard/courses/CourseFilterCard";
 import { DeleteCourseDialog } from "@/components/dashboard/courses/DeleteCourseDialog";
 import { EditCourseDialog } from "@/components/dashboard/courses/EditCourseDialog";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
 import type { Assessment } from "@/services/assessments";
 import type { Course } from "@/services/courses";
 
@@ -95,57 +97,93 @@ export function AssessmentsView({
     }
   };
 
+  const canAddAssessment = courses.length > 0;
+
   return (
-    <div className="flex flex-col gap-10">
-      <div
-        role="group"
-        aria-label="Filter assessments by course"
-        className="grid grid-cols-5 gap-3"
-      >
-        <CourseFilterCard
-          title="All courses"
-          active={selectedCourseId === null}
-          assessmentCount={assessments.length}
-          onClick={() => setSelectedCourseId(null)}
-        />
+    <div className="flex flex-col gap-15">
+      <PageHeader
+        title="Courses & Assessments"
+        description="Track, manage, and import your academic deliverables."
+        action={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!canAddAssessment}
+              onClick={() => setActiveDialog({ type: "bulk-import" })}
+            >
+              <Upload className="size-4" aria-hidden="true" />
+              Bulk upload
+            </Button>
 
-        {courses.map((course) => (
-          <CourseFilterCard
-            key={course.id}
-            title={course.code}
-            active={selectedCourseId === course.id}
-            assessmentCount={countsByCourse.get(course.id) ?? 0}
-            onClick={() => setSelectedCourseId(course.id)}
-            menu={
-              <CourseCardMenu
-                courseCode={course.code}
-                onEdit={() =>
-                  setActiveDialog({ type: "edit", courseId: course.id })
-                }
-                onDelete={() =>
-                  setActiveDialog({ type: "delete", courseId: course.id })
-                }
-              />
-            }
-          />
-        ))}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setActiveDialog({ type: "add" })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add course
+            </Button>
 
-        <AddCourseCard onClick={() => setActiveDialog({ type: "add" })} />
-      </div>
-
-      <AssessmentsList
-        assessments={filteredAssessments}
-        selectedCourse={selectedCourse}
-        canAddAssessment={courses.length > 0}
-        onBulkImport={() => setActiveDialog({ type: "bulk-import" })}
-        onAddAssessment={() => setActiveDialog({ type: "add-assessment" })}
-        onEditAssessment={(assessmentId) =>
-          setActiveDialog({ type: "edit-assessment", assessmentId })
-        }
-        onDeleteAssessment={(assessmentId) =>
-          setActiveDialog({ type: "delete-assessment", assessmentId })
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!canAddAssessment}
+              onClick={() => setActiveDialog({ type: "add-assessment" })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add assessment
+            </Button>
+          </>
         }
       />
+
+      <div className="flex flex-col gap-5">
+        <div
+          role="group"
+          aria-label="Filter assessments by course"
+          className="grid grid-cols-5 gap-3"
+        >
+          <CourseFilterCard
+            title="All courses"
+            active={selectedCourseId === null}
+            assessmentCount={assessments.length}
+            onClick={() => setSelectedCourseId(null)}
+          />
+
+          {courses.map((course) => (
+            <CourseFilterCard
+              key={course.id}
+              title={course.code}
+              active={selectedCourseId === course.id}
+              assessmentCount={countsByCourse.get(course.id) ?? 0}
+              onClick={() => setSelectedCourseId(course.id)}
+              menu={
+                <CourseCardMenu
+                  courseCode={course.code}
+                  onEdit={() =>
+                    setActiveDialog({ type: "edit", courseId: course.id })
+                  }
+                  onDelete={() =>
+                    setActiveDialog({ type: "delete", courseId: course.id })
+                  }
+                />
+              }
+            />
+          ))}
+        </div>
+
+        <AssessmentsList
+          assessments={filteredAssessments}
+          selectedCourse={selectedCourse}
+          onEditAssessment={(assessmentId) =>
+            setActiveDialog({ type: "edit-assessment", assessmentId })
+          }
+          onDeleteAssessment={(assessmentId) =>
+            setActiveDialog({ type: "delete-assessment", assessmentId })
+          }
+        />
+      </div>
 
       <BulkImportDialog
         open={activeDialog?.type === "bulk-import"}

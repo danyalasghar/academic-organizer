@@ -20,16 +20,16 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4",
+        "flex items-center justify-between gap-5",
         className
       )}
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <h1 className={cn("text-4xl font-semibold tracking-h2 text-foreground", headerClassName)}>
           {title}
         </h1>
         {description && (
-          <p className="text-sm text-secondary">{description}</p>
+          <p className="text-secondary">{description}</p>
         )}
       </div>
       {action && <div className="flex items-center gap-2">{action}</div>}

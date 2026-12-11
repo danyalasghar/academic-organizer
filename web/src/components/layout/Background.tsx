@@ -14,12 +14,11 @@ export function Background() {
         fill
         preload
         placeholder="blur"
-        className="object-cover object-center opacity-100"
+        className="object-cover object-center opacity-80"
       />
       <GrainEffect
         className="z-1"
         opacity={0.3}
-        stone={0.4}
         blendMode="soft-light"
       />
     </div>
