@@ -10,14 +10,14 @@
     --letter-spacing-h3: -0.4px;
     --letter-spacing-text: -0.3px;
 
-    --color-background: rgb(29, 29, 29);
+    --color-background: rgb(0 0 0);
     --color-foreground: rgb(215, 215, 215);
     --color-secondary: rgb(165, 165, 165);
     --color-muted: rgb(130, 130, 130);
 
     --color-accent: rgb(138 105 230);
     --color-accent-border: color-mix(in srgb, var(--color-accent) 80%, white);
-    --color-accent-text: rgba(188, 177, 247);
+    --color-accent-text: color-mix(in srgb, var(--color-accent) 60%, white);
 
     --color-destructive: rgb(242, 138, 140);
     --color-success: rgb(165, 230, 205);
@@ -80,12 +80,6 @@
 
 
     /* === BADGE === */
-    --color-badge-accent-shine: color-mix(in srgb, var(--color-accent) 80%, white);
-    --color-badge-slate-shine: color-mix(in srgb, var(--color-slate) 60%, transparent);
-    --color-badge-success-shine: color-mix(in srgb, var(--color-success) 60%, transparent);
-    --color-badge-warning-shine: color-mix(in srgb, var(--color-warning) 60%, transparent);
-    --color-badge-destructive-shine: color-mix(in srgb, var(--color-destructive) 60%, transparent);
-
     --background-image-badge-accent:
         radial-gradient(ellipse at 0% 100%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
         radial-gradient(ellipse at 100% 0%, rgba(255, 255, 255, 0.12) 0%, transparent 65%),
@@ -117,64 +111,16 @@
 }
 
 
-@property --shine-color {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: transparent;
-}
-
-@property --shine-border-width {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 1px;
-}
-
-
-@utility border-shine {
-    position: relative;
-
-    &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        pointer-events: none;
-        border: var(--shine-border-width) solid transparent;
-        background: radial-gradient(ellipse var(--shine-size) at var(--shine-origin),
-                var(--shine-color) var(--shine-start),
-                transparent var(--shine-end)) border-box;
-        -webkit-mask:
-            linear-gradient(#fff 0 0) padding-box,
-            linear-gradient(#fff 0 0);
-        -webkit-mask-composite: xor;
-        mask:
-            linear-gradient(#fff 0 0) padding-box,
-            linear-gradient(#fff 0 0);
-        mask-composite: exclude;
-        transform: translateZ(0);
-        backface-visibility: hidden;
-        opacity: var(--shine-opacity);
-    }
-}
-
 @utility input-shell {
-    @apply border-shine relative flex h-9 w-full min-w-0 items-center rounded-lg px-2.5 gap-2.25 outline-none select-none border-0;
+    @apply relative flex h-9 w-full min-w-0 items-center rounded-lg px-2.5 gap-2.25 outline-none select-none border-0;
 
     @apply text-foreground text-base placeholder:text-muted;
-    @apply bg-input inset-ring-1 inset-ring-white/2;
+    @apply bg-input inset-shadow-2xs inset-shadow-white/10;
 
     @apply focus-within:inset-ring-2 focus-within:inset-ring-accent-border;
     @apply data-popup-open:inset-ring-2 data-popup-open:inset-ring-accent-border data-popup-open:bg-input-active;
     @apply data-invalid:inset-ring-2 data-invalid:inset-ring-destructive has-data-invalid:inset-ring-2 has-data-invalid:inset-ring-destructive group-data-invalid/field:inset-ring-2 group-data-invalid/field:inset-ring-destructive;
     @apply data-disabled:pointer-events-none data-disabled:opacity-50 has-disabled:pointer-events-none has-disabled:opacity-50;
-
-    --shine-border-width: 1px;
-    --shine-size: 85% 100%;
-    --shine-origin: 20% 0%;
-    --shine-color: rgba(255, 255, 255);
-    --shine-start: 10%;
-    --shine-end: 100%;
-    --shine-opacity: 0.1;
 }
 
 @utility card-shell {

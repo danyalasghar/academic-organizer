@@ -5,7 +5,6 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 import { motion } from "framer-motion"
 import { cn } from "@/lib/utils"
-import { ShineEffect } from "@/components/ui/effects/shine-effect"
 
 function Tabs({
     className,
@@ -64,7 +63,7 @@ const tabsIndicatorVariants = cva(
     {
         variants: {
             variant: {
-                default: "bg-button-secondary inset-ring inset-ring-white/2",
+                default: "bg-button-secondary inset-ring inset-ring-white/2 inset-shadow-2xs inset-shadow-white/15",
                 line: "bg-transparent",
             },
         },
@@ -127,10 +126,8 @@ function TabsIndicator({
             }}
             {...props}
         >
-            {variant === "line" ? (
+            {variant === "line" && (
                 <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground" />
-            ) : (
-                <ShineEffect start={5} end={100} opacity={0.15} />
             )}
             {children}
         </TabsPrimitive.Indicator>
