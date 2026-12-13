@@ -1,7 +1,10 @@
+import { requireEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const INTERNAL_SERVER_ERROR = "Internal server error. Please try again later.";
+const JOB_SELECT_COLUMNS =
+  "id, user_id, course_id, s3_key, file_name, file_size, status, results, error_message, created_at, updated_at";
 
 export interface RequestBulkImportUploadUrlInput {
   courseId: string;
@@ -15,6 +18,7 @@ export type RequestBulkImportUploadUrlResult =
   | { ok: false; error: string };
 
 export type BulkUploadJobStatus =
+  | "pending"
   | "queued"
   | "verifying"
   | "processing"
@@ -78,17 +82,10 @@ export async function requestBulkImportUploadUrl({
     return { ok: false, error: "You must be signed in to import files." };
   }
 
-  const internalSecret = process.env.INTERNAL_API_SECRET;
-  if (!internalSecret) {
-    console.error("[imports] INTERNAL_API_SECRET is not configured.");
-    return { ok: false, error: INTERNAL_SERVER_ERROR };
-  }
-
-  const apiBaseUrl = (
-    process.env.IMPORT_API_URL ?? "http://127.0.0.1:8000"
-  ).replace(/\/$/, "");
-
   try {
+    const apiBaseUrl = requireEnv("IMPORT_API_URL");
+    const internalSecret = requireEnv("INTERNAL_API_SECRET");
+
     const response = await fetch(`${apiBaseUrl}/imports/presign`, {
       method: "POST",
       headers: {
@@ -149,7 +146,7 @@ export async function requestBulkImportUploadUrl({
       s3Key: data.s3_key,
     };
   } catch (err) {
-    console.error("[imports] Failed to reach import service:", err);
+    console.error("[imports] Failed to prepare bulk import upload:", err);
     return { ok: false, error: INTERNAL_SERVER_ERROR };
   }
 }
@@ -190,6 +187,16 @@ export async function createBulkImportJob({
     return { ok: false, error: "Invalid file key for this course." };
   }
 
+  let apiBaseUrl: string;
+  let internalSecret: string;
+  try {
+    apiBaseUrl = requireEnv("IMPORT_API_URL");
+    internalSecret = requireEnv("INTERNAL_API_SECRET");
+  } catch (error) {
+    console.error("[imports] Import service configuration error:", error);
+    return { ok: false, error: INTERNAL_SERVER_ERROR };
+  }
+
   const { data, error } = await supabase
     .from("bulk_upload_jobs")
     .insert({
@@ -198,11 +205,9 @@ export async function createBulkImportJob({
       s3_key: trimmedS3Key,
       file_name: trimmedFileName,
       file_size: fileSize,
-      status: "queued",
+      status: "pending",
     })
-    .select(
-      "id, user_id, course_id, s3_key, file_name, file_size, status, results, error_message, created_at, updated_at"
-    )
+    .select(JOB_SELECT_COLUMNS)
     .single();
 
   if (error || !data) {
@@ -210,5 +215,69 @@ export async function createBulkImportJob({
     return { ok: false, error: INTERNAL_SERVER_ERROR };
   }
 
-  return { ok: true, job: data as BulkUploadJob };
+  const deleteFailedJob = async () => {
+    const { error: deleteError } = await supabase
+      .from("bulk_upload_jobs")
+      .delete()
+      .eq("id", data.id);
+
+    if (deleteError) {
+      console.error(
+        "[imports] Failed to delete bulk_upload_jobs row:",
+        deleteError
+      );
+    }
+  };
+
+  try {
+    const enqueueResponse = await fetch(`${apiBaseUrl}/imports/enqueue`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Internal-Secret": internalSecret,
+      },
+      body: JSON.stringify({
+        job_id: data.id,
+        user_id: user.id,
+        course_id: trimmedCourseId,
+        s3_key: trimmedS3Key,
+      }),
+      cache: "no-store",
+    }
+    );
+
+    if (!enqueueResponse.ok) {
+      const payload = (await enqueueResponse.json().catch(() => null)) as {
+        detail?: unknown;
+      } | null;
+      console.error(
+        `[imports] Import API /imports/enqueue failed (status ${enqueueResponse.status}):`,
+        payload?.detail ?? null
+      );
+      await deleteFailedJob();
+      return { ok: false, error: INTERNAL_SERVER_ERROR };
+    }
+  } catch (error) {
+    console.error("[imports] Failed to reach import service for enqueue:", error);
+    await deleteFailedJob();
+    return { ok: false, error: INTERNAL_SERVER_ERROR };
+  }
+
+  const { data: queuedJob, error: updateError } = await supabase
+    .from("bulk_upload_jobs")
+    .update({ status: "queued" })
+    .eq("id", data.id)
+    .select(JOB_SELECT_COLUMNS)
+    .single();
+
+  if (updateError || !queuedJob) {
+    console.error(
+      "[imports] Failed to update bulk_upload_jobs status to queued:",
+      updateError
+    );
+    await deleteFailedJob();
+    return { ok: false, error: INTERNAL_SERVER_ERROR };
+  }
+
+  return { ok: true, job: queuedJob as BulkUploadJob };
 }

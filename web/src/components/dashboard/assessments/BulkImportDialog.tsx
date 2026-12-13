@@ -138,7 +138,7 @@ export function BulkImportDialog({
     } catch {
       showError(
         "Import failed",
-        "Internal server error. Please try again later."
+        "An unexpected error occurred. Please try again."
       );
     } finally {
       setIsUploading(false);
