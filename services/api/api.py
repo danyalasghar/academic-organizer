@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import uuid
+from functools import lru_cache
 from pathlib import Path
 
 import boto3
@@ -10,6 +11,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from redis import Redis
+from redis.exceptions import RedisError
 
 from schemas import (
     EnqueueRequest,
@@ -23,6 +26,7 @@ load_dotenv()
 logger = logging.getLogger("uvicorn.error")
 
 INTERNAL_SERVER_ERROR = "Internal server error."
+BULK_IMPORT_STREAM = "bulk_imports"
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv", ".png", ".jpg", ".jpeg"}
 ALLOWED_CONTENT_TYPES = {
@@ -59,8 +63,14 @@ def _require_env(name: str) -> str:
     return value
 
 
+@lru_cache(maxsize=1)
 def _get_s3_client():
     return boto3.client("s3", region_name=_require_env("AWS_REGION"))
+
+
+@lru_cache(maxsize=1)
+def _get_redis_client() -> Redis:
+    return Redis.from_url(_require_env("REDIS_URL"), decode_responses=True)
 
 
 def _verify_internal_secret(internal_secret: str | None, endpoint: str) -> None:
@@ -149,7 +159,29 @@ def enqueue_import_job(
     _verify_internal_secret(internal_secret, "/imports/enqueue")
     _validate_s3_key_prefix(body.s3_key, body.user_id, body.course_id)
 
-    # TODO: Enqueue job for worker processing.
-    logger.info("Enqueued bulk import job %s for key %s", body.job_id, body.s3_key)
+    try:
+        redis_client = _get_redis_client()
+        message_id = redis_client.xadd(
+            BULK_IMPORT_STREAM,
+            {
+                "job_id": body.job_id,
+                "user_id": body.user_id,
+                "course_id": body.course_id,
+                "s3_key": body.s3_key,
+            },
+        )
+    except RedisError as exc:
+        logger.exception("Failed to enqueue bulk import job %s", body.job_id)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=INTERNAL_SERVER_ERROR,
+        ) from exc
+
+    logger.info(
+        "Enqueued bulk import job %s (stream_id=%s) for key %s",
+        body.job_id,
+        message_id,
+        body.s3_key,
+    )
 
     return EnqueueResponse(job_id=body.job_id, status="queued")

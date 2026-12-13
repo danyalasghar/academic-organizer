@@ -10,4 +10,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-CMD ["sh", "-c", "exec rq worker bulk_imports --url \"$REDIS_URL\""]
+CMD ["python", "worker.py"]
