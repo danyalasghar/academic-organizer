@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/select";
 import type { Course } from "@/services/courses";
 
-const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.csv,.png,.jpg,.jpeg";
+const ACCEPTED_FILE_TYPES = ".pdf,.txt,.csv,.png,.jpg,.jpeg";
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export interface BulkImportDialogProps {

@@ -11,15 +11,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from redis import Redis
 from redis.exceptions import RedisError
-
-from schemas import (
-    EnqueueRequest,
-    EnqueueResponse,
-    PresignRequest,
-    PresignResponse,
-)
 
 load_dotenv()
 
@@ -27,11 +21,36 @@ logger = logging.getLogger("uvicorn.error")
 
 INTERNAL_SERVER_ERROR = "Internal server error."
 BULK_IMPORT_STREAM = "bulk_imports"
+MAX_IMPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".csv", ".png", ".jpg", ".jpeg"}
+
+class PresignRequest(BaseModel):
+    user_id: str = Field(min_length=1)
+    course_id: str = Field(min_length=1)
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str = Field(min_length=1, max_length=255)
+    file_size: int = Field(gt=0, le=MAX_IMPORT_FILE_SIZE_BYTES)
+
+
+class PresignResponse(BaseModel):
+    upload_url: str
+    s3_key: str
+
+
+class EnqueueRequest(BaseModel):
+    job_id: str = Field(min_length=1)
+    user_id: str = Field(min_length=1)
+    course_id: str = Field(min_length=1)
+    s3_key: str = Field(min_length=1)
+
+
+class EnqueueResponse(BaseModel):
+    job_id: str
+    status: str
+
+ALLOWED_EXTENSIONS = {".pdf", ".txt", ".csv", ".png", ".jpg", ".jpeg"}
 ALLOWED_CONTENT_TYPES = {
     "application/pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "text/plain",
     "text/csv",
     "application/csv",

@@ -3,13 +3,18 @@ import os
 import socket
 import time
 from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
 import boto3
 from dotenv import load_dotenv
 from redis import Redis
 from redis.exceptions import RedisError, ResponseError
+from supabase import Client, create_client
 
-load_dotenv()
+from gemini import extract_assessments_with_gemini, verify_syllabus_with_gemini
+
+load_dotenv(Path(__file__).resolve().with_name(".env"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,6 +25,15 @@ logger = logging.getLogger("bulk-import-worker")
 BULK_IMPORT_STREAM = "bulk_imports"
 CONSUMER_GROUP = "assessment_extractors"
 CONSUMER_NAME = f"{socket.gethostname()}-{os.getpid()}"
+
+EXTENSION_TO_MIME = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+}
 
 
 def _require_env(name: str) -> str:
@@ -36,7 +50,20 @@ def _get_s3_client():
 
 @lru_cache(maxsize=1)
 def _get_redis_client() -> Redis:
-    return Redis.from_url(_require_env("REDIS_URL"), decode_responses=True)
+    return Redis.from_url(
+        _require_env("REDIS_URL"),
+        decode_responses=True,
+        socket_connect_timeout=5,
+        socket_timeout=15,
+    )
+
+
+@lru_cache(maxsize=1)
+def _get_supabase_client() -> Client:
+    return create_client(
+        _require_env("SUPABASE_URL"),
+        _require_env("SUPABASE_SERVICE_ROLE_KEY"),
+    )
 
 
 def _ensure_consumer_group(redis_client: Redis) -> None:
@@ -53,11 +80,61 @@ def _ensure_consumer_group(redis_client: Redis) -> None:
             raise
 
 
+def _update_job(job_id: str, payload: dict[str, Any]) -> None:
+    _get_supabase_client().table("bulk_upload_jobs").update(payload).eq("id", job_id).execute()
+
+
+def _set_job_status(job_id: str, status: str) -> None:
+    _update_job(job_id, {"status": status})
+
+
+def _complete_job(job_id: str, results: list[dict[str, Any]]) -> None:
+    _update_job(job_id, {"status": "ready", "results": results})
+
+
+def _fail_job(job_id: str, error_message: str) -> None:
+    _update_job(job_id, {"status": "failed", "error_message": error_message})
+
+
+def _download_from_s3(s3_key: str) -> bytes:
+    bucket = _require_env("S3_BUCKET_NAME")
+    response = _get_s3_client().get_object(Bucket=bucket, Key=s3_key)
+    return response["Body"].read()
+
+
+def _verify_file_bytes(s3_key: str, file_bytes: bytes) -> str:
+    if not file_bytes:
+        raise ValueError("Uploaded file is empty.")
+
+    ext = Path(s3_key).suffix.lower()
+    mime_type = EXTENSION_TO_MIME.get(ext)
+    if not mime_type:
+        raise ValueError(f"Unsupported file type: {ext or 'unknown'}")
+
+    if ext == ".pdf" and not file_bytes.startswith(b"%PDF-"):
+        raise ValueError("File does not appear to be a valid PDF.")
+    if ext == ".png" and not file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("File does not appear to be a valid PNG.")
+    if ext in {".jpg", ".jpeg"} and not file_bytes.startswith(b"\xff\xd8\xff"):
+        raise ValueError("File does not appear to be a valid JPEG.")
+    if ext in {".txt", ".csv"}:
+        if b"\x00" in file_bytes:
+            raise ValueError("Text file contains invalid binary data.")
+        if not file_bytes.decode("utf-8", errors="replace").strip():
+            raise ValueError("Uploaded text file is empty.")
+
+    return mime_type
+
+
 def process_bulk_import_job(fields: dict[str, str]) -> None:
     job_id = fields.get("job_id")
     user_id = fields.get("user_id")
     course_id = fields.get("course_id")
     s3_key = fields.get("s3_key")
+
+    if not job_id or not s3_key:
+        logger.error("Skipping malformed stream message: %s", fields)
+        return
 
     logger.info(
         "Processing bulk import job %s (user=%s, course=%s, key=%s)",
@@ -67,11 +144,33 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
         s3_key,
     )
 
-    # TODO:
-    # 1. Update bulk_upload_jobs.status -> "verifying", download from S3, verify file.
-    # 2. Update bulk_upload_jobs.status -> "processing", extract assessments via Gemini.
-    # 3. Update bulk_upload_jobs.status -> "saving", save results, then set status -> "ready".
-    #    On failure, set status -> "failed" and error_message.
+    try:
+        _set_job_status(job_id, "verifying")
+        file_bytes = _download_from_s3(s3_key)
+        mime_type = _verify_file_bytes(s3_key, file_bytes)
+        verification = verify_syllabus_with_gemini(file_bytes, mime_type)
+
+        if not verification.is_syllabus:
+            _fail_job(
+                job_id,
+                verification.rejection_reason
+                or "File does not appear to be a course syllabus or schedule.",
+            )
+            return
+
+        _set_job_status(job_id, "processing")
+        extraction = extract_assessments_with_gemini(file_bytes, mime_type)
+
+        _set_job_status(job_id, "saving")
+        results = [item.model_dump() for item in extraction.assessments]
+        _complete_job(job_id, results)
+        logger.info("Completed bulk import job %s (%d assessments)", job_id, len(results))
+    except ValueError as exc:
+        logger.warning("Verification failed for job %s: %s", job_id, exc)
+        _fail_job(job_id, str(exc))
+    except Exception:
+        logger.exception("Failed processing bulk import job %s", job_id)
+        _fail_job(job_id, "Failed to process uploaded file. Please try again.")
 
 
 def run_worker() -> None:
