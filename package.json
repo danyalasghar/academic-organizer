@@ -1,0 +1,12 @@
+{
+  "name": "academic-organizer",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n web,services -c cyan,yellow \"npm run dev:web\" \"npm run dev:services\"",
+    "dev:web": "npm --prefix web run dev",
+    "dev:services": "docker compose -f services/docker-compose.yml up --build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

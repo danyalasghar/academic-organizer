@@ -11,7 +11,12 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from schemas import PresignRequest, PresignResponse
+from schemas import (
+    EnqueueRequest,
+    EnqueueResponse,
+    PresignRequest,
+    PresignResponse,
+)
 
 load_dotenv()
 
@@ -58,6 +63,25 @@ def _get_s3_client():
     return boto3.client("s3", region_name=_require_env("AWS_REGION"))
 
 
+def _verify_internal_secret(internal_secret: str | None, endpoint: str) -> None:
+    expected_secret = _require_env("INTERNAL_API_SECRET")
+    if not internal_secret or not secrets.compare_digest(internal_secret, expected_secret):
+        logger.error("Rejected %s request: invalid Internal-Secret header.", endpoint)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized.",
+        )
+
+
+def _validate_s3_key_prefix(s3_key: str, user_id: str, course_id: str) -> None:
+    expected_prefix = f"imports/{user_id}/{course_id}/"
+    if not s3_key.startswith(expected_prefix):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid S3 key for user and course.",
+        )
+
+
 def _sanitize_filename(filename: str) -> str:
     base = Path(filename).name
     sanitized = re.sub(r"[^A-Za-z0-9._-]", "_", base)
@@ -74,14 +98,7 @@ def create_presigned_url(
     body: PresignRequest,
     internal_secret: str | None = Header(default=None),
 ):
-    expected_secret = _require_env("INTERNAL_API_SECRET")
-
-    if not internal_secret or not secrets.compare_digest(internal_secret, expected_secret):
-        logger.error("Rejected /imports/presign request: invalid Internal-Secret header.")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unauthorized.",
-        )
+    _verify_internal_secret(internal_secret, "/imports/presign")
 
     bucket = _require_env("S3_BUCKET_NAME")
 
@@ -122,3 +139,17 @@ def create_presigned_url(
         ) from exc
 
     return PresignResponse(upload_url=upload_url, s3_key=s3_key)
+
+
+@app.post("/imports/enqueue", response_model=EnqueueResponse)
+def enqueue_import_job(
+    body: EnqueueRequest,
+    internal_secret: str | None = Header(default=None),
+):
+    _verify_internal_secret(internal_secret, "/imports/enqueue")
+    _validate_s3_key_prefix(body.s3_key, body.user_id, body.course_id)
+
+    # TODO: Enqueue job for worker processing.
+    logger.info("Enqueued bulk import job %s for key %s", body.job_id, body.s3_key)
+
+    return EnqueueResponse(job_id=body.job_id, status="queued")

@@ -14,3 +14,15 @@ class PresignRequest(BaseModel):
 class PresignResponse(BaseModel):
     upload_url: str
     s3_key: str
+
+
+class EnqueueRequest(BaseModel):
+    job_id: str = Field(min_length=1)
+    user_id: str = Field(min_length=1)
+    course_id: str = Field(min_length=1)
+    s3_key: str = Field(min_length=1)
+
+
+class EnqueueResponse(BaseModel):
+    job_id: str
+    status: str
