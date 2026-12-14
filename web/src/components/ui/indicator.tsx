@@ -37,7 +37,7 @@ export function IndicatorActive({
                 aria-hidden="true"
                 className={cn(
                     "size-full text-white shrink-0",
-                    "group-data-[shape=circle]/indicator:size-4",
+                    "group-data-[shape=circle]/indicator:size-3.5",
                     "group-data-[shape=square]/indicator:size-full",
                     iconClassName
                 )}
@@ -45,6 +45,8 @@ export function IndicatorActive({
         </span>
     )
 }
+
+
 
 export interface IndicatorProps extends React.ComponentProps<"span"> {
     shape?: "circle" | "square"

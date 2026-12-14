@@ -29,6 +29,11 @@ export type BulkUploadJobStatus =
   | "completed"
   | "failed";
 
+export interface BulkUploadJobCourse {
+  code: string;
+  name: string | null;
+}
+
 export interface BulkUploadJob {
   id: string;
   user_id: string;
@@ -41,6 +46,11 @@ export interface BulkUploadJob {
   error_message: string | null;
   created_at: string;
   updated_at: string;
+  course?: BulkUploadJobCourse | null;
+}
+
+interface BulkUploadJobRow extends Omit<BulkUploadJob, "course"> {
+  courses: BulkUploadJobCourse | BulkUploadJobCourse[] | null;
 }
 
 export interface CreateBulkImportJobInput {
@@ -289,7 +299,7 @@ export async function getBulkImportJobs(): Promise<BulkUploadJob[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bulk_upload_jobs")
-    .select(JOB_SELECT_COLUMNS)
+    .select(`${JOB_SELECT_COLUMNS}, courses(code, name)`)
     .neq("status", "completed")
     .order("created_at", { ascending: false });
 
@@ -298,5 +308,8 @@ export async function getBulkImportJobs(): Promise<BulkUploadJob[]> {
     return [];
   }
 
-  return (data ?? []) as BulkUploadJob[];
+  return ((data ?? []) as BulkUploadJobRow[]).map(({ courses, ...rest }) => ({
+    ...rest,
+    course: Array.isArray(courses) ? (courses[0] ?? null) : (courses ?? null),
+  }));
 }
