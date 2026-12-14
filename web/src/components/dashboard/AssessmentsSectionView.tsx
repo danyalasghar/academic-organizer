@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import type { Assessment } from "@/services/assessments";
 import type { Course } from "@/services/courses";
 
-export interface AssessmentsViewProps {
+export interface AssessmentsSectionViewProps {
   courses: Course[];
   assessments: Assessment[];
 }
@@ -33,10 +33,10 @@ type ActiveDialog =
   | { type: "delete-assessment"; assessmentId: string }
   | null;
 
-export function AssessmentsView({
+export function AssessmentsSectionView({
   courses,
   assessments,
-}: AssessmentsViewProps) {
+}: AssessmentsSectionViewProps) {
   const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(
     null
   );

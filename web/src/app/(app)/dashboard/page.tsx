@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AssessmentsView } from "@/components/dashboard/AssessmentsView";
+import { AssessmentsSectionView } from "@/components/dashboard/AssessmentsSectionView";
 import { getAssessments } from "@/services/assessments";
 import { getCourses } from "@/services/courses";
 
@@ -10,7 +10,7 @@ async function AssessmentsSection() {
     getAssessments(),
   ]);
 
-  return <AssessmentsView courses={courses} assessments={assessments} />;
+  return <AssessmentsSectionView courses={courses} assessments={assessments} />;
 }
 
 export default function DashboardPage() {

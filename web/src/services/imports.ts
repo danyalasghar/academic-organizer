@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { requireEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -280,4 +282,21 @@ export async function createBulkImportJob({
   }
 
   return { ok: true, job: queuedJob as BulkUploadJob };
+}
+
+export async function getBulkImportJobs(): Promise<BulkUploadJob[]> {
+  await connection();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("bulk_upload_jobs")
+    .select(JOB_SELECT_COLUMNS)
+    .neq("status", "completed")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("[imports] Failed to fetch bulk_upload_jobs:", error);
+    return [];
+  }
+
+  return (data ?? []) as BulkUploadJob[];
 }
