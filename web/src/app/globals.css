@@ -78,6 +78,14 @@
             color-mix(in srgb, var(--color-accent) 100%, black) 55%,
             color-mix(in srgb, var(--color-accent) 95%, white) 100%);
 
+    --background-image-indicator-error:
+        linear-gradient(40deg,
+            color-mix(in srgb, var(--color-destructive) 50%, red) 0%,
+            color-mix(in srgb, var(--color-destructive) 70%, red) 55%,
+            color-mix(in srgb, var(--color-destructive) 60%, red) 100%);
+
+
+
 
     /* === BADGE === */
     --background-image-badge-accent:

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const INTERNAL_SERVER_ERROR = "Internal server error. Please try again later.";
 const JOB_SELECT_COLUMNS =
-  "id, user_id, course_id, s3_key, file_name, file_size, status, results, error_message, created_at, updated_at";
+  "id, user_id, course_id, s3_key, file_name, file_size, status, failed_step, results, error_message, created_at, updated_at";
 
 export interface RequestBulkImportUploadUrlInput {
   courseId: string;
@@ -42,6 +42,7 @@ export interface BulkUploadJob {
   file_name: string;
   file_size: number | null;
   status: BulkUploadJobStatus;
+  failed_step: BulkUploadJobStatus | null;
   results: unknown;
   error_message: string | null;
   created_at: string;
@@ -82,7 +83,7 @@ export async function requestBulkImportUploadUrl({
   }
 
   if (fileSize <= 0 || fileSize > MAX_FILE_SIZE_BYTES) {
-    return { ok: false, error: "File must be between 1 byte and 10 MB." };
+    return { ok: false, error: "File must be betweefn 1 byte and 10 MB." };
   }
 
   const supabase = await createClient();

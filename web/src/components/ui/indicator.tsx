@@ -2,31 +2,36 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import CheckmarkIcon from "@/assets/icons/checkmark.svg?react"
 import DashIcon from "@/assets/icons/dash.svg?react"
+import XIcon from "@/assets/icons/xicon.svg?react"
 import { ShineEffect } from "@/components/ui/effects/shine-effect"
 
 const ICONS = {
     check: CheckmarkIcon,
     dash: DashIcon,
+    x: XIcon,
 }
 
 export interface IndicatorActiveProps extends Omit<React.ComponentProps<"span">, "children"> {
-    variant?: "check" | "dash"
+    variant?: "check" | "dash" | "x"
     iconClassName?: string
 }
 
-export function IndicatorActive({
+function IndicatorFill({
+    slot,
+    bgClassName,
     className,
     variant = "check",
     iconClassName,
     ...props
-}: IndicatorActiveProps) {
+}: IndicatorActiveProps & { slot: string; bgClassName: string }) {
     const Icon = ICONS[variant]
     return (
         <span
-            data-slot="indicator-active"
+            data-slot={slot}
             className={cn(
                 "size-full flex items-center justify-center rounded-[inherit]",
-                "bg-indicator-active inset-ring inset-ring-white/15",
+                bgClassName,
+                "inset-ring inset-ring-white/15",
                 "data-unchecked:hidden",
                 className
             )}
@@ -43,6 +48,30 @@ export function IndicatorActive({
                 )}
             />
         </span>
+    )
+}
+
+export function IndicatorActive(props: IndicatorActiveProps) {
+    return (
+        <IndicatorFill
+            slot="indicator-active"
+            bgClassName="bg-indicator-active"
+            {...props}
+        />
+    )
+}
+
+export function IndicatorError({
+    variant = "x",
+    ...props
+}: IndicatorActiveProps) {
+    return (
+        <IndicatorFill
+            slot="indicator-error"
+            bgClassName="bg-indicator-error"
+            variant={variant}
+            {...props}
+        />
     )
 }
 
