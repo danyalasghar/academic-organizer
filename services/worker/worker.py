@@ -2,6 +2,7 @@ import logging
 import os
 import socket
 import time
+import uuid
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,11 @@ logger = logging.getLogger("bulk-import-worker")
 BULK_IMPORT_STREAM = "bulk_imports"
 CONSUMER_GROUP = "assessment_extractors"
 CONSUMER_NAME = f"{socket.gethostname()}-{os.getpid()}"
+GEMINI_RATE_LIMIT_KEY = "ratelimit:gemini:rpm"
+GEMINI_WINDOW_MS = 60_000
+RATE_LIMIT_LUA_SCRIPT = Path(__file__).resolve().with_name("rate_limit.lua").read_text(
+    encoding="utf-8"
+)
 
 EXTENSION_TO_MIME = {
     ".pdf": "application/pdf",
@@ -92,8 +98,14 @@ def _complete_job(job_id: str, results: list[dict[str, Any]]) -> None:
     _update_job(job_id, {"status": "ready", "results": results})
 
 
-def _fail_job(job_id: str, error_message: str) -> None:
-    _update_job(job_id, {"status": "failed", "error_message": error_message})
+def _fail_job(job_id: str, error_message: str, *, failed_step: str | None = None) -> None:
+    payload: dict[str, Any] = {
+        "status": "failed",
+        "error_message": error_message,
+    }
+    if failed_step is not None:
+        payload["failed_step"] = failed_step
+    _update_job(job_id, payload)
 
 
 def _download_from_s3(s3_key: str) -> bytes:
@@ -126,6 +138,28 @@ def _verify_file_bytes(s3_key: str, file_bytes: bytes) -> str:
     return mime_type
 
 
+def _wait_for_gemini_rate_limit() -> None:
+    rpm_limit = int(_require_env("GEMINI_RPM_LIMIT"))
+    script = _get_redis_client().register_script(RATE_LIMIT_LUA_SCRIPT)
+    while True:
+        wait_ms = int(
+            script(
+                keys=[GEMINI_RATE_LIMIT_KEY],
+                args=[GEMINI_WINDOW_MS, rpm_limit, str(uuid.uuid4())],
+            )
+        )
+        if wait_ms <= 0:
+            return
+
+        sleep_seconds = wait_ms / 1000.0
+        logger.info(
+            "Gemini RPM limit (%d) reached; waiting %.2fs",
+            rpm_limit,
+            sleep_seconds,
+        )
+        time.sleep(sleep_seconds)
+
+
 def process_bulk_import_job(fields: dict[str, str]) -> None:
     job_id = fields.get("job_id")
     user_id = fields.get("user_id")
@@ -144,10 +178,12 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
         s3_key,
     )
 
+    current_step = "verifying"
     try:
         _set_job_status(job_id, "verifying")
         file_bytes = _download_from_s3(s3_key)
         mime_type = _verify_file_bytes(s3_key, file_bytes)
+        _wait_for_gemini_rate_limit()
         verification = verify_syllabus_with_gemini(file_bytes, mime_type)
 
         if not verification.is_syllabus:
@@ -155,22 +191,30 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
                 job_id,
                 verification.rejection_reason
                 or "File does not appear to be a course syllabus or schedule.",
+                failed_step=current_step,
             )
             return
 
+        current_step = "processing"
         _set_job_status(job_id, "processing")
+        _wait_for_gemini_rate_limit()
         extraction = extract_assessments_with_gemini(file_bytes, mime_type)
 
+        current_step = "saving"
         _set_job_status(job_id, "saving")
         results = [item.model_dump() for item in extraction.assessments]
         _complete_job(job_id, results)
         logger.info("Completed bulk import job %s (%d assessments)", job_id, len(results))
     except ValueError as exc:
         logger.warning("Verification failed for job %s: %s", job_id, exc)
-        _fail_job(job_id, str(exc))
+        _fail_job(job_id, str(exc), failed_step=current_step)
     except Exception:
         logger.exception("Failed processing bulk import job %s", job_id)
-        _fail_job(job_id, "Failed to process uploaded file. Please try again.")
+        _fail_job(
+            job_id,
+            "Failed to process uploaded file. Please try again.",
+            failed_step=current_step,
+        )
 
 
 def run_worker() -> None:
