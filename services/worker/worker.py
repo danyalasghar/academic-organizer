@@ -40,6 +40,11 @@ EXTENSION_TO_MIME = {
     ".txt": "text/plain",
     ".csv": "text/csv",
 }
+INTERNAL_SERVER_ERROR = "Internal server error. Please try again later."
+
+
+class FileValidationError(Exception):
+    pass
 
 
 def _require_env(name: str) -> str:
@@ -94,18 +99,15 @@ def _set_job_status(job_id: str, status: str) -> None:
     _update_job(job_id, {"status": status})
 
 
-def _complete_job(job_id: str, results: list[dict[str, Any]]) -> None:
-    _update_job(job_id, {"status": "ready", "results": results})
-
-
-def _fail_job(job_id: str, error_message: str, *, failed_step: str | None = None) -> None:
-    payload: dict[str, Any] = {
-        "status": "failed",
-        "error_message": error_message,
-    }
-    if failed_step is not None:
-        payload["failed_step"] = failed_step
-    _update_job(job_id, payload)
+def _fail_job(job_id: str, error_message: str, failed_step: str) -> None:
+    _update_job(
+        job_id,
+        {
+            "status": "failed",
+            "error_message": error_message,
+            "failed_step": failed_step,
+        },
+    )
 
 
 def _download_from_s3(s3_key: str) -> bytes:
@@ -116,24 +118,24 @@ def _download_from_s3(s3_key: str) -> bytes:
 
 def _verify_file_bytes(s3_key: str, file_bytes: bytes) -> str:
     if not file_bytes:
-        raise ValueError("Uploaded file is empty.")
+        raise FileValidationError("Uploaded file is empty.")
 
     ext = Path(s3_key).suffix.lower()
     mime_type = EXTENSION_TO_MIME.get(ext)
     if not mime_type:
-        raise ValueError(f"Unsupported file type: {ext or 'unknown'}")
+        raise FileValidationError(f"Unsupported file type: {ext or 'unknown'}")
 
     if ext == ".pdf" and not file_bytes.startswith(b"%PDF-"):
-        raise ValueError("File does not appear to be a valid PDF.")
+        raise FileValidationError("File does not appear to be a valid PDF.")
     if ext == ".png" and not file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError("File does not appear to be a valid PNG.")
+        raise FileValidationError("File does not appear to be a valid PNG.")
     if ext in {".jpg", ".jpeg"} and not file_bytes.startswith(b"\xff\xd8\xff"):
-        raise ValueError("File does not appear to be a valid JPEG.")
+        raise FileValidationError("File does not appear to be a valid JPEG.")
     if ext in {".txt", ".csv"}:
         if b"\x00" in file_bytes:
-            raise ValueError("Text file contains invalid binary data.")
+            raise FileValidationError("Text file contains invalid binary data.")
         if not file_bytes.decode("utf-8", errors="replace").strip():
-            raise ValueError("Uploaded text file is empty.")
+            raise FileValidationError("Uploaded text file is empty.")
 
     return mime_type
 
@@ -166,8 +168,13 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
     course_id = fields.get("course_id")
     s3_key = fields.get("s3_key")
 
-    if not job_id or not s3_key:
-        logger.error("Skipping malformed stream message: %s", fields)
+    if not job_id:
+        logger.error("Skipping malformed stream message (missing job_id): %s", fields)
+        return
+
+    if not s3_key:
+        logger.error("Malformed stream message for job %s (missing s3_key): %s", job_id, fields)
+        _fail_job(job_id, INTERNAL_SERVER_ERROR, failed_step="queued")
         return
 
     logger.info(
@@ -180,7 +187,7 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
 
     current_step = "verifying"
     try:
-        _set_job_status(job_id, "verifying")
+        _set_job_status(job_id, current_step)
         file_bytes = _download_from_s3(s3_key)
         mime_type = _verify_file_bytes(s3_key, file_bytes)
         _wait_for_gemini_rate_limit()
@@ -196,25 +203,21 @@ def process_bulk_import_job(fields: dict[str, str]) -> None:
             return
 
         current_step = "processing"
-        _set_job_status(job_id, "processing")
+        _set_job_status(job_id, current_step)
         _wait_for_gemini_rate_limit()
         extraction = extract_assessments_with_gemini(file_bytes, mime_type)
 
-        current_step = "saving"
-        _set_job_status(job_id, "saving")
+        current_step = "ready"
         results = [item.model_dump() for item in extraction.assessments]
-        _complete_job(job_id, results)
+        _update_job(job_id, {"status": current_step, "results": results})
+        
         logger.info("Completed bulk import job %s (%d assessments)", job_id, len(results))
-    except ValueError as exc:
+    except FileValidationError as exc:
         logger.warning("Verification failed for job %s: %s", job_id, exc)
         _fail_job(job_id, str(exc), failed_step=current_step)
     except Exception:
         logger.exception("Failed processing bulk import job %s", job_id)
-        _fail_job(
-            job_id,
-            "Failed to process uploaded file. Please try again.",
-            failed_step=current_step,
-        )
+        _fail_job(job_id, INTERNAL_SERVER_ERROR, failed_step=current_step)
 
 
 def run_worker() -> None:

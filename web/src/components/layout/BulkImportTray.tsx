@@ -3,13 +3,11 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+import { deleteBulkImportJobAction } from "@/actions/imports";
+import { useBulkUploadJobs } from "@/hooks/useBulkUploadJobs";
 import { cn } from "@/lib/utils";
-import type {
-  BulkUploadJob,
-  BulkUploadJobCourse,
-  BulkUploadJobStatus,
-} from "@/services/imports";
+import type { BulkUploadJob, BulkUploadJobStatus } from "@/services/imports";
+import { Button } from "../ui/button";
 import { Indicator, IndicatorActive, IndicatorError } from "../ui/indicator";
 
 interface BulkImportTrayViewProps {
@@ -18,75 +16,75 @@ interface BulkImportTrayViewProps {
 
 interface ImportStep {
   status: BulkUploadJobStatus;
-  activeLabel: string;
-  doneLabel: string;
-  errorLabel: string;
+  labels: {
+    active: string;
+    done: string;
+    error: string;
+  };
 }
 
 const IMPORT_STEPS: ImportStep[] = [
   {
     status: "pending",
-    activeLabel: "Queueing File",
-    doneLabel: "Queued File",
-    errorLabel: "Failed to Queue",
+    labels: {
+      active: "Waiting in Queue",
+      done: "Waiting in Queue",
+      error: "Failed to Queue",
+    },
   },
   {
     status: "verifying",
-    activeLabel: "Verifying File",
-    doneLabel: "Verified Syllabus",
-    errorLabel: "Verification Failed",
+    labels: {
+      active: "Verifying File",
+      done: "Verified Syllabus",
+      error: "Verification Failed",
+    },
   },
   {
     status: "processing",
-    activeLabel: "Extracting Assessments",
-    doneLabel: "Extracted Assessments",
-    errorLabel: "Extraction Failed",
-  },
-  {
-    status: "saving",
-    activeLabel: "Saving Assessments",
-    doneLabel: "Saved Assessments",
-    errorLabel: "Failed to Save",
+    labels: {
+      active: "Extracting Assessments",
+      done: "Extracted Assessments",
+      error: "Extraction Failed",
+    },
   },
   {
     status: "ready",
-    activeLabel: "Ready",
-    doneLabel: "Ready to Review",
-    errorLabel: "Import Failed",
+    labels: {
+      active: "Ready",
+      done: "Ready to Review",
+      error: "Import Failed",
+    },
   },
 ];
 
-function getStepState(
-  jobStatus: BulkUploadJobStatus,
-  failedStep: BulkUploadJobStatus | null,
-  stepIndex: number
-): "done" | "active" | "error" | "upcoming" {
-  if (jobStatus === "completed") return "done";
-  if (jobStatus === "ready") return stepIndex <= 4 ? "done" : "upcoming";
-  if (jobStatus === "queued") return stepIndex === 0 ? "done" : "upcoming";
-
-  if (jobStatus === "failed") {
-    const normalizedFailedStep =
-      failedStep === "queued" ? "pending" : failedStep;
-    const failedIndex = IMPORT_STEPS.findIndex(
-      (step) => step.status === normalizedFailedStep
-    );
-    if (failedIndex === -1) return stepIndex === 0 ? "error" : "upcoming";
-    if (stepIndex < failedIndex) return "done";
-    if (stepIndex === failedIndex) return "error";
-    return "upcoming";
-  }
-
-  const activeIndex = IMPORT_STEPS.findIndex(
-    (step) => step.status === jobStatus
-  );
-  if (activeIndex === -1) return "upcoming";
-  if (stepIndex < activeIndex) return "done";
-  if (stepIndex === activeIndex) return "active";
-  return "upcoming";
-}
+const STEP_INDEX: Record<BulkUploadJobStatus, number> = {
+  pending: 0,
+  queued: 0,
+  verifying: 1,
+  processing: 2,
+  ready: 3,
+  completed: 3,
+  failed: 0,
+};
 
 export function BulkImportTrayItem({ job }: { job: BulkUploadJob }) {
+  const [isDismissing, startDismiss] = React.useTransition();
+
+  const isJobReady = job.status === "ready";
+  const isJobFailed = job.status === "failed";
+  const currentStepIndex =
+    STEP_INDEX[isJobFailed ? (job.failed_step ?? "failed") : job.status];
+
+  const handleDismiss = () => {
+    startDismiss(async () => {
+      const result = await deleteBulkImportJobAction(job.id);
+      if (!result.ok) {
+        console.error("[BulkImportTray] Failed to delete job:", result.error);
+      }
+    });
+  };
+
   return (
     <div className="card-shell flex flex-col gap-4 px-4 py-3.5">
       <div>
@@ -98,27 +96,19 @@ export function BulkImportTrayItem({ job }: { job: BulkUploadJob }) {
 
       <div className="mb-2 flex flex-col gap-3">
         {IMPORT_STEPS.map((step, index) => {
-          const state = getStepState(job.status, job.failed_step, index);
-          const nextState = getStepState(
-            job.status,
-            job.failed_step,
-            index + 1
-          );
-          const isLast = index === IMPORT_STEPS.length - 1;
-          const isHighlighted =
-            state === "active" ||
-            state === "error" ||
-            (state === "done" && (isLast || nextState === "upcoming"));
-          const label =
-            state === "done"
-              ? step.doneLabel
-              : state === "error"
-                ? step.errorLabel
-                : step.activeLabel;
+          const isCurrent = index === currentStepIndex;
+          const isDone = index < currentStepIndex || isJobReady;
+          const isFailed = isCurrent && isJobFailed;
+          const isRunning = isCurrent && !isJobFailed && !isJobReady;
+          const label = isDone
+            ? step.labels.done
+            : isFailed
+              ? step.labels.error
+              : step.labels.active;
 
           return (
             <div key={step.status} className="flex items-center gap-2.5">
-              {state === "active" ? (
+              {isRunning ? (
                 <span
                   aria-hidden="true"
                   className="inline-flex size-4 shrink-0 items-center justify-center"
@@ -127,20 +117,16 @@ export function BulkImportTrayItem({ job }: { job: BulkUploadJob }) {
                 </span>
               ) : (
                 <Indicator className="bg-white/5">
-                  {state === "done" ? <IndicatorActive /> : null}
-                  {state === "error" ? <IndicatorError /> : null}
+                  {isDone ? <IndicatorActive /> : null}
+                  {isFailed ? <IndicatorError /> : null}
                 </Indicator>
               )}
 
               <p
-                className={cn(
-                  "leading-4",
-                  state === "error"
-                    ? "font-medium text-destructive"
-                    : isHighlighted
-                      ? "font-medium text-foreground"
-                      : "text-muted"
-                )}
+                className={cn("leading-4 text-muted", {
+                  "font-medium text-foreground": isCurrent,
+                  "text-destructive": isFailed,
+                })}
               >
                 {label}
               </p>
@@ -149,115 +135,26 @@ export function BulkImportTrayItem({ job }: { job: BulkUploadJob }) {
         })}
       </div>
 
-      {job.status === "failed" && job.error_message ? (
-        <p className="text-xs text-destructive ">{job.error_message}</p>
+      {isJobFailed && job.error_message ? (
+        <p className="text-sm text-destructive">{job.error_message}</p>
+      ) : null}
+
+      {isJobFailed ? (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isDismissing}
+          onClick={handleDismiss}
+        >
+          {isDismissing ? "Dismissing..." : "Dismiss"}
+        </Button>
       ) : null}
     </div>
   );
 }
 
 export function BulkImportTrayView({ initialJobs }: BulkImportTrayViewProps) {
-  const [jobs, setJobs] = React.useState<BulkUploadJob[]>(initialJobs);
-  const [prevInitialJobs, setPrevInitialJobs] = React.useState(initialJobs);
-
-  if (prevInitialJobs !== initialJobs) {
-    setPrevInitialJobs(initialJobs);
-    setJobs(initialJobs);
-  }
-
-  React.useEffect(() => {
-    const supabase = createClient();
-    let isCancelled = false;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    const subscribeToJobs = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (isCancelled) return;
-
-      if (session?.access_token) {
-        await supabase.realtime.setAuth(session.access_token);
-      }
-
-      if (isCancelled) return;
-
-      channel = supabase
-        .channel("bulk-upload-jobs-tray")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "bulk_upload_jobs",
-          },
-          (payload) => {
-            if (payload.eventType === "DELETE") {
-              const deletedId = (payload.old as { id?: string }).id;
-              if (!deletedId) return;
-              setJobs((prev) => prev.filter((job) => job.id !== deletedId));
-              return;
-            }
-
-            const nextJob = payload.new as BulkUploadJob;
-            if (!nextJob?.id) return;
-
-            if (nextJob.status === "completed") {
-              setJobs((prev) => prev.filter((job) => job.id !== nextJob.id));
-              return;
-            }
-
-            if (payload.eventType === "INSERT") {
-              setJobs((prev) => {
-                if (prev.some((job) => job.id === nextJob.id)) return prev;
-                return [nextJob, ...prev];
-              });
-
-              void supabase
-                .from("courses")
-                .select("code, name")
-                .eq("id", nextJob.course_id)
-                .maybeSingle()
-                .then(({ data }) => {
-                  if (!data) return;
-                  const course = data as BulkUploadJobCourse;
-                  setJobs((prev) =>
-                    prev.map((job) =>
-                      job.id === nextJob.id ? { ...job, course } : job
-                    )
-                  );
-                });
-              return;
-            }
-
-            if (payload.eventType === "UPDATE") {
-              setJobs((prev) =>
-                prev.map((job) =>
-                  job.id === nextJob.id
-                    ? { ...nextJob, course: job.course ?? null }
-                    : job
-                )
-              );
-            }
-          }
-        )
-        .subscribe((status, error) => {
-          if (error) {
-            console.error("[BulkImportTray] Realtime error:", status, error);
-          }
-        });
-    };
-
-    void subscribeToJobs();
-
-    return () => {
-      isCancelled = true;
-      if (channel) {
-        void supabase.removeChannel(channel);
-      }
-    };
-  }, []);
+  const { jobs } = useBulkUploadJobs(initialJobs);
 
   if (jobs.length === 0) {
     return null;

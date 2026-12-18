@@ -24,7 +24,6 @@ export type BulkUploadJobStatus =
   | "queued"
   | "verifying"
   | "processing"
-  | "saving"
   | "ready"
   | "completed"
   | "failed";
@@ -63,6 +62,10 @@ export interface CreateBulkImportJobInput {
 
 export type CreateBulkImportJobResult =
   | { ok: true; job: BulkUploadJob }
+  | { ok: false; error: string };
+
+export type DeleteBulkImportJobResult =
+  | { ok: true }
   | { ok: false; error: string };
 
 export async function requestBulkImportUploadUrl({
@@ -293,6 +296,39 @@ export async function createBulkImportJob({
   }
 
   return { ok: true, job: queuedJob as BulkUploadJob };
+}
+
+export async function deleteBulkImportJob(
+  jobId: string
+): Promise<DeleteBulkImportJobResult> {
+  const trimmedJobId = jobId.trim();
+
+  if (!trimmedJobId) {
+    return { ok: false, error: "Job ID is required." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: "You must be signed in to delete jobs." };
+  }
+
+  const { error } = await supabase
+    .from("bulk_upload_jobs")
+    .delete()
+    .eq("id", trimmedJobId)
+    .eq("user_id", user.id)
+    .eq("status", "failed");
+
+  if (error) {
+    console.error("[imports] Failed to delete bulk_upload_jobs row:", error);
+    return { ok: false, error: INTERNAL_SERVER_ERROR };
+  }
+
+  return { ok: true };
 }
 
 export async function getBulkImportJobs(): Promise<BulkUploadJob[]> {
