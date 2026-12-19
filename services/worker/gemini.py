@@ -6,9 +6,6 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-GEMINI_VERIFY_MODEL = os.environ.get("GEMINI_VERIFY_MODEL", "gemini-3.5-flash-lite")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-
 VERIFY_SYLLABUS_PROMPT = (
     "Determine whether this document is a course syllabus, course outline, or "
     "assessment schedule. Set is_syllabus=true if it contains course assessment, "
@@ -43,12 +40,16 @@ class SyllabusExtractionResult(BaseModel):
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
 
+def _require_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
 @lru_cache(maxsize=1)
 def _get_gemini_client() -> genai.Client:
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("Missing required environment variable: GEMINI_API_KEY")
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=_require_env("GEMINI_API_KEY"))
 
 
 def _call_gemini(
@@ -56,11 +57,9 @@ def _call_gemini(
     mime_type: str,
     prompt: str,
     response_schema: type[SchemaT],
-    *,
-    model: str = GEMINI_MODEL,
 ) -> SchemaT:
     response = _get_gemini_client().models.generate_content(
-        model=model,
+        model=_require_env("GEMINI_MODEL"),
         contents=[
             types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
             prompt,
@@ -86,7 +85,6 @@ def verify_syllabus_with_gemini(
         mime_type,
         VERIFY_SYLLABUS_PROMPT,
         SyllabusVerificationResult,
-        model=GEMINI_VERIFY_MODEL,
     )
 
 
@@ -98,5 +96,4 @@ def extract_assessments_with_gemini(
         mime_type,
         EXTRACT_ASSESSMENTS_PROMPT,
         SyllabusExtractionResult,
-        model=GEMINI_MODEL,
     )
