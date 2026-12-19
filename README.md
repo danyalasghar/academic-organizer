@@ -176,6 +176,8 @@ npm --prefix web install
 
 3. In the **Authentication** tab, go to the **URL Configuration** section and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
 
+4. *(Optional)* To enable sign-in with Google, follow [Supabase's Google Auth guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
+
 <br />
 
 ### 3. Configure AWS S3
@@ -270,7 +272,6 @@ INTERNAL_API_SECRET=<string-generated-above>
 
 # Use as is
 REDIS_URL=redis://redis:6379/0
-FRONTEND_URL=http://localhost:3000
 ```
 
 **`services/worker/.env`**

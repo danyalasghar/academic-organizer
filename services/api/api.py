@@ -10,7 +10,6 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from redis import Redis
 from redis.exceptions import RedisError
@@ -61,14 +60,6 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 app = FastAPI(title="Academic Organizer Import API")
-
-frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[frontend_url],
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
 
 
 def _require_env(name: str) -> str:
