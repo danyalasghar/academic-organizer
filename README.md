@@ -9,26 +9,13 @@ A full-stack academic organizer that lets students convert course syllabi into a
 
 ## Tech Stack
 
-**Web App**\
-Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
-
 <p>
-  <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase," height="40"/>
+  <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="36" />
 </p>
 
-**Backend Services**\
-FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
-
-<p>
-  <img src="https://skillicons.dev/icons?i=fastapi,python,redis,aws,docker"  height="40"/>  
-</p> 
-
-**Database & Storage**\
-AWS S3, Supabase (PostgreSQL)
-
-<p>
-  <img src="https://skillicons.dev/icons?i=aws,postgres," height="40"/>
-</p>
+* **Web App:** Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
+* **Backend Services:** FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
+* **Database & Storage:** AWS S3, Supabase (PostgreSQL)
 
 <br />
 <br />
@@ -111,6 +98,9 @@ npm --prefix web install
 
 2. In the **SQL Editor** tab, paste and run the following SQL queries to set up the database tables, RLS policies, and Realtime subscription:
 
+   <details>
+   <summary>SQL schema, RLS policies & Realtime setup</summary>
+
    ```sql
    -- Tables
    create table public.courses (
@@ -174,6 +164,8 @@ npm --prefix web install
    alter publication supabase_realtime add table public.bulk_upload_jobs;
    ```
 
+   </details>
+
 3. In the **Authentication** tab, go to the **URL Configuration** section and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
 
 4. *(Optional)* To enable sign-in with Google, follow [Supabase's Google Auth guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
@@ -182,9 +174,7 @@ npm --prefix web install
 
 ### 3. Configure AWS S3
 
-1. Open the **AWS Management Console**, go to **S3**, and click **Create bucket**. Enter a unique **Bucket name**, leave **Block all public access** enabled, and create the bucket.
-
-2. In the **Permissions** tab, scroll down to the **Cross-origin resource sharing (CORS)** section, click **Edit**, and paste and save the following:
+1. Create a private S3 bucket (keep **Block all public access** enabled), then add the following CORS configuration under **Permissions → Cross-origin resource sharing (CORS)**:
 
    ```json
    [
@@ -198,9 +188,7 @@ npm --prefix web install
    ]
    ```
 
-3. Go back to the **AWS Management Console** and open **IAM**. In the **Users** tab, click **Create user**, enter a username, continue through **Set permissions** without changing anything, and create the user.
-
-4. Open the newly created user. In the **Permissions** tab, click **Add permissions → Create inline policy**, switch to the **JSON** editor, and paste the following policy (replacing `<s3-bucket-name>` with your bucket name), then name and create the policy:
+2. Create an IAM user and attach an inline policy using the following JSON (replacing `<s3-bucket-name>` with your S3 bucket name):
 
    ```json
    {
@@ -215,7 +203,7 @@ npm --prefix web install
    }
    ```
 
-5. Go to the user's **Security credentials** tab, scroll to **Access keys**, click **Create access key**, select **Local code** (or **Application running outside AWS**), and create the key. Save the **Access key ID** and **Secret access key** for step 5—these values are only displayed once.
+3. Under the user's **Security credentials** tab, create an access key and save the **Access key ID** and **Secret access key** for step 5 (the secret key is only displayed once).
 
 <br />
 
@@ -261,10 +249,10 @@ S3_BUCKET_NAME=<s3-bucket-name>
 # AWS -> S3 -> Buckets -> AWS Region (ONLY the country-direction-number; e.g., 'us-east-1', 'ap-southeast-2')
 AWS_REGION=<aws-region>
 
-# Access Key ID from step 3.5
+# Access Key ID from step 3.3
 AWS_ACCESS_KEY_ID=<aws-access-key-id>
 
-# Secret Access Key from step 3.5
+# Secret Access Key from step 3.3
 AWS_SECRET_ACCESS_KEY=<aws-secret-access-key>
 
 # Random string generated above
@@ -282,10 +270,10 @@ S3_BUCKET_NAME=<s3-bucket-name>
 # AWS -> S3 -> Buckets -> AWS Region (ONLY the country-direction-number; e.g., 'us-east-1', 'ap-southeast-2')
 AWS_REGION=<aws-region>
 
-# Access Key ID from step 3.5
+# Access Key ID from step 3.3
 AWS_ACCESS_KEY_ID=<aws-access-key-id>
 
-# Secret Access Key from step 3.5
+# Secret Access Key from step 3.3
 AWS_SECRET_ACCESS_KEY=<aws-secret-access-key>
 
 # Supabase -> Project Settings -> General -> Project ID
