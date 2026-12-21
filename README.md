@@ -10,12 +10,17 @@ A full-stack academic organizer that lets students convert course syllabi into a
 ## Tech Stack
 
 <p>
-  <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="36" />
+  <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="40" />
 </p>
 
-* **Web App:** Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
-* **Backend Services:** FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
-* **Database & Storage:** AWS S3, Supabase (PostgreSQL)
+**Web App**<br>
+Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
+
+**Backend Services** <br>
+FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
+
+**Database & Storage** <br>
+AWS S3, Supabase (PostgreSQL)
 
 <br />
 <br />
@@ -94,7 +99,7 @@ npm --prefix web install
 
 ### 2. Configure Supabase
 
-1. Create a new project in Supabase and open its dashboard.
+1. In Supabase, create a new project and open its dashboard.
 
 2. In the **SQL Editor** tab, paste and run the following SQL queries to set up the database tables, RLS policies, and Realtime subscription:
 
@@ -174,7 +179,9 @@ npm --prefix web install
 
 ### 3. Configure AWS S3
 
-1. Create a private S3 bucket (keep **Block all public access** enabled), then add the following CORS configuration under **Permissions → Cross-origin resource sharing (CORS)**:
+1. In AWS S3, create a new S3 bucket. Ensure to keep **Block all public access** enabled.
+
+2. In the **Permissions** tab, scroll down to the **Cross-origin resource sharing (CORS)** section, paste the following configuration and save:
 
    ```json
    [
@@ -188,7 +195,9 @@ npm --prefix web install
    ]
    ```
 
-2. Create an IAM user and attach an inline policy using the following JSON (replacing `<s3-bucket-name>` with your S3 bucket name):
+3. In AWS IAM, create a new IAM user using default settings. Open the user once created.
+
+4. In the **Permissions** tab, create a new inline policy, paste the following configuration in the JSON editor (replacing `<s3-bucket-name>` with your S3 bucket name), give it a name and save:
 
    ```json
    {
@@ -203,7 +212,7 @@ npm --prefix web install
    }
    ```
 
-3. Under the user's **Security credentials** tab, create an access key and save the **Access key ID** and **Secret access key** for step 5 (the secret key is only displayed once).
+5. In that user's **Security credentials** tab, scroll down to the **Access Keys** section and create a new access key with the local code use case. Save the **Access key** and **Secret access key** to your computer - the secret key is only displayed once.
 
 <br />
 
@@ -227,65 +236,32 @@ Create the following three `.env` files in the specified locations with their re
 
 **`web/.env.local`**
 ```env
-# Supabase -> Project Settings -> General -> Project ID
 NEXT_PUBLIC_SUPABASE_URL=https://<supabase-project-id>.supabase.co
-
-# Supabase -> Project Settings -> API Keys -> Publishable Key
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<supabase-publishable-key>
-
-# Random string generated above
-INTERNAL_API_SECRET=<string-generated-above>
-
-# Use as is
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 IMPORT_API_URL=http://localhost:8000
+INTERNAL_API_SECRET=<string-generated-above>
 ```
 
 **`services/api/.env`**
 ```env
-# AWS -> S3 -> Buckets -> Name
 S3_BUCKET_NAME=<s3-bucket-name>
-
-# AWS -> S3 -> Buckets -> AWS Region (ONLY the country-direction-number; e.g., 'us-east-1', 'ap-southeast-2')
-AWS_REGION=<aws-region>
-
-# Access Key ID from step 3.3
+AWS_REGION=<e.g. us-east-1>
 AWS_ACCESS_KEY_ID=<aws-access-key-id>
-
-# Secret Access Key from step 3.3
 AWS_SECRET_ACCESS_KEY=<aws-secret-access-key>
-
-# Random string generated above
 INTERNAL_API_SECRET=<string-generated-above>
-
-# Use as is
 REDIS_URL=redis://redis:6379/0
 ```
 
 **`services/worker/.env`**
 ```env
-# AWS -> S3 -> Buckets -> Name
 S3_BUCKET_NAME=<s3-bucket-name>
-
-# AWS -> S3 -> Buckets -> AWS Region (ONLY the country-direction-number; e.g., 'us-east-1', 'ap-southeast-2')
-AWS_REGION=<aws-region>
-
-# Access Key ID from step 3.3
+AWS_REGION=<e.g. us-east-1>
 AWS_ACCESS_KEY_ID=<aws-access-key-id>
-
-# Secret Access Key from step 3.3
 AWS_SECRET_ACCESS_KEY=<aws-secret-access-key>
-
-# Supabase -> Project Settings -> General -> Project ID
 SUPABASE_URL=https://<supabase-project-id>.supabase.co
-
-# Supabase -> Project Settings -> API Keys -> Secret Keys
 SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>
-
-# Google AI Studio -> API Keys
 GEMINI_API_KEY=<gemini-api-key>
-
-# Use as is
 GEMINI_RPM_LIMIT=15
 GEMINI_MODEL=gemini-3.5-flash
 REDIS_URL=redis://redis:6379/0
