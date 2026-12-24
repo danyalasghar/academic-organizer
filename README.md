@@ -1,8 +1,11 @@
 # Academic Organizer
 
-A full-stack academic organizer that lets students convert course syllabi into a structured, trackable list of assessments using the Gemini API. Built with Next.js on Vercel and a decoupled Python backend on AWS EC2, separating responsive user interactions and high-frequency API requests from longer-running LLM extraction jobs.
+A full-stack web application that lets students generate a trackable list of their assessments across all courses, simply by uploading their course syllabi and schedule documents.
 
-**Live Demo:** [https://dasghar-academic-organizer.vercel.app/](https://dasghar-academic-organizer.vercel.app/)
+Each file upload runs through an asynchronous background pipeline that verifies the file, extracts structured assessment data via an LLM, and streams live progress back to the dashboard for review.
+
+**Live Demo:** 
+[https://dasghar-academic-organizer.vercel.app/](https://dasghar-academic-organizer.vercel.app/)
 
 <br />
 <br />
@@ -13,62 +16,77 @@ A full-stack academic organizer that lets students convert course syllabi into a
   <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="40" />
 </p>
 
-**Web App**<br>
+**Web App**<br />
 Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
 
-**Backend Services** <br>
+**Backend Services**<br />
 FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
 
-**Database & Storage** <br>
+**Database & Storage**<br />
 AWS S3, Supabase (PostgreSQL)
 
 <br />
 <br />
 
-## General Architecture
+## Architecture & Core Workflow
 
-![alt text](architecture.png)
+The app ...
+
+![System Architecture](architecture.png)
+
+<br />
+
+### 1. Step 1
+
+`Next.js Client` → `Next.js Server` → `FastAPI` → `AWS S3`
+
+* Something
+
+* Something
+
+
+<br />
+
+### 2. Job Registration & Stream Buffering
+
+`Next.js Client` → `Next.js Server` → `Supabase PostgreSQL` → `FastAPI` → `Redis Streams`
+
+* Something
+
+* Something
+
+<br />
+
+### 3. Rate-Limited Verification & Extraction
+
+`Redis Streams` → `Worker` → `AWS S3` → `Gemini API` → `Supabase PostgreSQL`
+
+* Something
+
+* Something
+
+<br />
+
+### 4. Real-Time Tracking & Review
+
+`Supabase Realtime` → `Next.js Client` ↔ `Supabase PostgreSQL`
+
+* Something
+
+* Something 
 
 <br />
 <br />
 
-## Core Workflow
+## Key Design Decisions
 
-### 1. File Upload
+* **Decoupled FastAPI + EC2 vs. all-in-Next.js on Vercel:** Avoids serverless execution timeouts, keeps Redis private inside Docker (exposing only FastAPI behind `Internal-Secret`), and isolates long-running Python LLM workers from web requests.
 
-`Next.js Client` → `Next.js Server` → `FastAPI` → `Next.js Client` → `AWS S3`
+* **Direct-to-S3 presigned `PUT` URLs vs. server-proxied uploads:** Bypasses Vercel's 4.5 MB request body limit and keeps 10 MB file payloads off EC2 bandwidth while enforcing type, size, and S3 key prefix rules server-side.
 
-* **Initiation and Session Validation**\
-  The client initiates a file upload through the web app. The Next.js Server calls Supabase to validate their session JWT and requests a presigned upload URL from FastAPI.
-* **Direct Client to S3 File Transfer**\
-  FastAPI calls AWS S3 to generate a short-lived presigned `PUT` URL given the exact file details. The URL and S3 key are returned to the client, allowing them to directly upload their file to AWS S3 from the browser, keeping raw file payloads off both the Vercel server and EC2 API container.
+* **Redis Streams + atomic Lua RPM limiter vs. in-process throttling:** Uses a single Redis container for both burst buffering (`XREADGROUP`/`XACK`) and cross-worker RPM coordination via Redis server `TIME`.
 
-### 2. File Verification
-
-`Next.js Client` → `Next.js Server` → `Supabase PostgreSQL` & `FastAPI` → `Redis Queue`
-
-* **Job Registration & Enqueueing**\
-  Once the S3 upload completes, the Next.js Client calls Next.js Server to create a tracking record for the file processing job in Supabase PostgreSQL. It then calls FastAPI to enqueue the ingestion job in Redis Queue.
-* **Content & Eligibility Validation**\
-  The Worker dequeues the job, downloads the file from AWS S3 using the job's attached S3 key, and validates the file's magic bytes and extension. Once the integrity of the file is confirmed, it calls the Gemini API to verify the document is a legitimate course syllabus before running full assessment extraction.
-
-### 3. Syllabus Extraction
-
-`Redis Queue` → `Worker` → `AWS S3` → `Gemini API` → `Supabase PostgreSQL`
-
-* **Structured Parsing**\
-  Once a file is verified to be a syllabus, the Worker prompts the Gemini API again to extract graded assessments, percentage weights, categories, and due dates into a strict JSON schema.
-* **Status & Result Persistence**\
-  The Worker writes the extracted assessments and terminal job status (`completed` or `failed`) to Supabase PostgreSQL, triggering a Realtime update back to the Next.js Client without polling.
-
-### 4. User Review
-
-`Next.js Client` ↔ `Next.js Server` ↔ `Supabase PostgreSQL`
-
-* **Human-in-the-Loop Verification**\
-  When the Realtime event lands, the client displays the parsed assessments alongside the source document so the student can inspect extracted weights, adjust due dates, or remove false positives.
-* **Committing to Schedule**\
-  Once confirmed, the finalized assessments are saved into Supabase PostgreSQL and are now displayed and trackable in the student's dashboard.
+* **Magic-byte checks + two-stage Gemini gate vs. single-shot extraction:** Rejects corrupt or non-syllabus uploads before spending full extraction quota, and streams step-specific failures back via Supabase Realtime without polling.
 
 <br />
 <br />
@@ -179,7 +197,7 @@ npm --prefix web install
 
 ### 3. Configure AWS S3
 
-1. In AWS S3, create a new S3 bucket. Ensure to keep **Block all public access** enabled.
+1. In AWS S3, create a new S3 bucket. Make sure to keep **Block all public access** enabled.
 
 2. In the **Permissions** tab, scroll down to the **Cross-origin resource sharing (CORS)** section, paste the following configuration and save:
 
