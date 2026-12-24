@@ -30,63 +30,86 @@ AWS S3, Supabase (PostgreSQL)
 
 ## Architecture & Core Workflow
 
-The app ...
+The app consists of a Next.js web app hosted on Vercel with a decoupled backend on AWS EC2 running FastAPI, a Redis queue, and a Python worker - all within their own Docker containers. This is in addition to Supabase for authentication, database, and realtime features, and an S3 bucket for file storage.
+
+All services on EC2 communicate via an internal Docker Compose network. FastAPI and the Python worker use scoped IAM credentials to sign upload URLs and download files from S3, and the worker uses a Supabase service role key for database updates while processing. The client can only access S3 through a server-generated presigned URL, and Next.js communicates with Supabase using the public key (RLS is enabled on the DB for security). All server-to-server requests between the Next.js Server and FastAPI are authenticated with a shared `Internal-Secret` header.
 
 ![System Architecture](architecture.png)
 
 <br />
 
-### 1. Step 1
+### 1. File Upload
 
-`Next.js Client` → `Next.js Server` → `FastAPI` → `AWS S3`
+`Next.js Client` → `Next.js Server` → `FastAPI` → `Next.js Server` → `Next.js Client` → `AWS S3`
 
-* Something
+- **S3 Presigned URL Request**<br />
+  When a user initiates an upload, the Next.js Server validates their Supabase session and calls FastAPI (`/imports/presign`). FastAPI checks the file extension, content type, and 10 MB size limit, generates a unique S3 key, and signs a 60-second presigned `PUT` URL bound to the exact `Content-Type` and `Content-Length`.
 
-* Something
-
-
-<br />
-
-### 2. Job Registration & Stream Buffering
-
-`Next.js Client` → `Next.js Server` → `Supabase PostgreSQL` → `FastAPI` → `Redis Streams`
-
-* Something
-
-* Something
+- **Client S3 Upload**<br />
+  The presigned URL and S3 key are returned to the Next.js Client, which immediately uploads the file directly to AWS S3 via `PUT`.
 
 <br />
 
-### 3. Rate-Limited Verification & Extraction
+### 2. Job Registration & Enqueue
 
-`Redis Streams` → `Worker` → `AWS S3` → `Gemini API` → `Supabase PostgreSQL`
+`Next.js Client` → `Next.js Server` → `Supabase PostgreSQL` | `Next.js Server` → `FastAPI` → `Redis Streams`
 
-* Something
+- **Create Job DB Entry**<br />
+  Once the S3 upload completes, the Next.js Server is called again to actually process the file. The server verifies that the S3 key belongs to the authenticated user and selected course, then inserts a tracking row in Supabase PostgreSQL (`bulk_upload_jobs`) with status `pending`.
 
-* Something
+- **Enqueue Job to Queue**<br />
+  The Next.js Server calls FastAPI (`/imports/enqueue`) to publish the job payload (`job_id`, `user_id`, `course_id`, `s3_key`) onto the `bulk_imports` Redis Stream and marks the job as `queued` in the database tracking row. If enqueueing fails, the database tracking row is deleted automatically.
 
 <br />
 
-### 4. Real-Time Tracking & Review
+### 3. Dequeue & File Verification/Extraction
+
+`Redis Streams` → `Worker` → `AWS S3` → `Worker` → `Gemini API` → `Worker` → `Gemini API` → `Worker` → `Supabase PostgreSQL`
+
+- **Consume Job from Queue**<br />
+  The Python Worker consumes jobs from the Redis Stream using a consumer group, marks the database tracking row as `verifying`, and downloads the file from AWS S3.
+
+- **Verify File**<br />
+  The Worker validates the file's magic-byte header, checks an atomic Redis Lua sliding-window RPM rate limiter, and calls the Gemini API to confirm the document is a valid syllabus or schedule. If validation fails, the job is marked `failed` with the rejection reason and `failed_step` diagnostics.
+
+- **Extract Assessments**<br />
+  If valid, the Worker updates the tracking row to `processing`, checks the Redis Lua RPM rate limiter again, and makes a second Gemini API call to extract graded assessments, due dates, categories, and percentage weights into a strict Pydantic JSON schema - saving the results and `ready` status (or `failed` on error) to the database tracking row.
+
+<br />
+
+### 4. Live Updates, Review & Commit
 
 `Supabase Realtime` → `Next.js Client` ↔ `Supabase PostgreSQL`
 
-* Something
+- **Display Job Status and Results**<br />
+  The Next.js Client subscribes to authenticated Supabase Realtime (`postgres_changes`) events on `bulk_upload_jobs`, streaming live status transitions (`queued` → `verifying` → `processing` → `ready` / `failed`) and step-level error messages to a UI tray with zero polling.
 
-* Something 
+- **Save Assessments to Supabase DB**<br />
+  Once a job reaches `ready`, the user can review the extracted assessments (adjusting weights, fixing due dates, or removing false positives) before committing the finalized items to the `assessments` table in Supabase PostgreSQL and marking the job `completed`. After that, the assessments are trackable on the dashboard.
 
 <br />
 <br />
 
 ## Key Design Decisions
 
-* **Decoupled FastAPI + EC2 vs. all-in-Next.js on Vercel:** Avoids serverless execution timeouts, keeps Redis private inside Docker (exposing only FastAPI behind `Internal-Secret`), and isolates long-running Python LLM workers from web requests.
+### Why run a separate FastAPI backend on EC2 instead of using the already-existing Next.js Server?
 
-* **Direct-to-S3 presigned `PUT` URLs vs. server-proxied uploads:** Bypasses Vercel's 4.5 MB request body limit and keeps 10 MB file payloads off EC2 bandwidth while enforcing type, size, and S3 key prefix rules server-side.
+Because Vercel runs stateless serverless functions, it cannot host a long-running LLM extraction worker or a local Redis instance, so the extraction pipeline already requires a persistent host like EC2. Exposing FastAPI over HTTPS inside the same Docker Compose network as Redis lets Next.js enqueue jobs without exposing Redis to the public internet or paying for a managed Redis service, while keeping all AWS S3 credentials and ingestion logic isolated on EC2.
 
-* **Redis Streams + atomic Lua RPM limiter vs. in-process throttling:** Uses a single Redis container for both burst buffering (`XREADGROUP`/`XACK`) and cross-worker RPM coordination via Redis server `TIME`.
 
-* **Magic-byte checks + two-stage Gemini gate vs. single-shot extraction:** Rejects corrupt or non-syllabus uploads before spending full extraction quota, and streams step-specific failures back via Supabase Realtime without polling.
+### Why queue extraction jobs in Redis instead of processing directly in FastAPI?
+
+Multimodal LLM calls take several seconds and are constrained by strict requests-per-minute (RPM) quotas. Running extraction inline inside FastAPI would block HTTP requests, saturate the API under concurrent uploads, and drop work when traffic bursts exceed API limits. Publishing jobs to a Redis Stream lets FastAPI return immediately while buffering bursts for background workers, which use a shared Redis Lua rate limiter to pace Gemini requests within API quotas.
+
+
+### Why make clients upload their files directly to S3 using presigned `PUT` URLs instead of proxying files through the server?
+
+Proxying uploads up to 10 MB through Next.js would hit Vercel's 4.5 MB serverless request body limit, while routing them through FastAPI would waste bandwidth and memory on the EC2 container. Generating a 60-second presigned `PUT` URL signed with the exact `Content-Type` and `Content-Length` of the file lets the browser upload only that exact file directly into the private S3 bucket.
+
+
+### Why split syllabus verification and extraction into two Gemini calls instead of one?
+
+Combining validation and extraction into one prompt makes structured outputs less reliable and blurs the line between an unrelated file (like a screenshot or lecture slide) and a valid syllabus with few dates. Keeping verification as its own focused call lets the pipeline reject invalid uploads early with a clear error message, and makes it easy to switch verification to a lighter model later without touching extraction.
 
 <br />
 <br />
@@ -285,7 +308,7 @@ GEMINI_MODEL=gemini-3.5-flash
 REDIS_URL=redis://redis:6379/0
 ```
 
-> **NOTE:** `GEMINI_RPM_LIMIT` is directly tied to the model chosen in `GEMINI_MODEL`. The model chosen above is a great starting point under the free tier, but you may use any Gemini model—just make sure to update `GEMINI_RPM_LIMIT` to match that model's RPM limit under your plan (shown in the Rate Limit section of the Google AI Studio dashboard).
+> **NOTE:** `GEMINI_RPM_LIMIT` is directly tied to the model chosen in `GEMINI_MODEL`. The model chosen above is a great starting point under the free tier, but you may use any Gemini model - just make sure to update `GEMINI_RPM_LIMIT` to match that model's RPM limit under your plan (shown in the Rate Limit section of the Google AI Studio dashboard).
 
 <br />
 
