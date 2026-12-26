@@ -28,15 +28,32 @@ AWS S3, Supabase (PostgreSQL)
 <br />
 <br />
 
-## Architecture & Core Workflow
+## Architecture
 
 The app consists of a Next.js web app hosted on Vercel with a decoupled backend on AWS EC2 running FastAPI, a Redis queue, and a Python worker - all within their own Docker containers. This is in addition to Supabase for authentication, database, and realtime features, and an S3 bucket for file storage.
 
-All services on EC2 communicate via an internal Docker Compose network. FastAPI and the Python worker use scoped IAM credentials to sign upload URLs and download files from S3, and the worker uses a Supabase service role key for database updates while processing. The client can only access S3 through a server-generated presigned URL, and Next.js communicates with Supabase using the public key (RLS is enabled on the DB for security). All server-to-server requests between the Next.js Server and FastAPI are authenticated with a shared `Internal-Secret` header.
-
-![System Architecture](architecture.png)
+![System Architecture](architecture-diagram.svg)
 
 <br />
+
+The services communicate in the following ways:
+
+- **EC2 Internal Network**<br />
+  FastAPI, Redis, and the Python worker communicate privately over a Docker Compose network.
+
+- **Next.js Server ↔ FastAPI**<br />
+  All server-to-server requests are authenticated with a shared `Internal-Secret` header.
+
+- **AWS S3 Access**<br />
+  FastAPI and the worker use scoped IAM credentials, while clients only access S3 through server-generated presigned URLs.
+
+- **Supabase Access**<br />
+  Next.js uses the public key with Row-Level Security (RLS) enforced per user, while the worker uses the `service_role` key for background database updates.
+
+<br />
+<br />
+
+## Core Workflow
 
 ### 1. File Upload
 
@@ -96,16 +113,19 @@ All services on EC2 communicate via an internal Docker Compose network. FastAPI 
 
 Because Vercel runs stateless serverless functions, it cannot host a long-running LLM extraction worker or a local Redis instance, so the extraction pipeline already requires a persistent host like EC2. Exposing FastAPI over HTTPS inside the same Docker Compose network as Redis lets Next.js enqueue jobs without exposing Redis to the public internet or paying for a managed Redis service, while keeping all AWS S3 credentials and ingestion logic isolated on EC2.
 
+<br />
 
 ### Why queue extraction jobs in Redis instead of processing directly in FastAPI?
 
 Multimodal LLM calls take several seconds and are constrained by strict requests-per-minute (RPM) quotas. Running extraction inline inside FastAPI would block HTTP requests, saturate the API under concurrent uploads, and drop work when traffic bursts exceed API limits. Publishing jobs to a Redis Stream lets FastAPI return immediately while buffering bursts for background workers, which use a shared Redis Lua rate limiter to pace Gemini requests within API quotas.
 
+<br />
 
 ### Why make clients upload their files directly to S3 using presigned `PUT` URLs instead of proxying files through the server?
 
 Proxying uploads up to 10 MB through Next.js would hit Vercel's 4.5 MB serverless request body limit, while routing them through FastAPI would waste bandwidth and memory on the EC2 container. Generating a 60-second presigned `PUT` URL signed with the exact `Content-Type` and `Content-Length` of the file lets the browser upload only that exact file directly into the private S3 bucket.
 
+<br />
 
 ### Why split syllabus verification and extraction into two Gemini calls instead of one?
 
