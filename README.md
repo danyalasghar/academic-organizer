@@ -13,11 +13,11 @@ Each file upload runs through an asynchronous background pipeline that verifies 
 ## Tech Stack
 
 <p>
-  <img src="https://skillicons.dev/icons?i=nextjs,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="40" />
+  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,vercel,supabase,fastapi,python,redis,aws,docker,postgres" height="40" />
 </p>
 
 **Web App**<br />
-Next.js, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
+Next.js, React, TypeScript, Tailwind CSS, Vercel, Supabase (Auth, Realtime)
 
 **Backend Services**<br />
 FastAPI, Python, Redis, AWS EC2, Docker, Gemini API
